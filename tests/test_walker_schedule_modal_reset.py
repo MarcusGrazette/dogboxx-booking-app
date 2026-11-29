@@ -23,6 +23,7 @@ from app.models import (
     Booking, BookingStatusChange, Client, Dog, DogOwner, Notification,
     ServiceType, User, Walker, WalkerSchedule,
 )
+from app.utils.dates import local_today
 
 
 TRUNCATE_ORDER = [
@@ -46,7 +47,7 @@ def clean_tables(app):
 
 
 def _next_weekday(target_dow):
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d
@@ -219,11 +220,11 @@ class TestScheduleModalResetsAffectedBookings:
 
     def test_past_bookings_unaffected(self, app, client):
         """Bookings in the past must not be touched (history is immutable)."""
-        past_monday = datetime.date.today() - datetime.timedelta(
-            days=(datetime.date.today().weekday() + 7)
+        past_monday = local_today() - datetime.timedelta(
+            days=(local_today().weekday() + 7)
         )
         # Ensure it's actually in the past and a Monday
-        assert past_monday < datetime.date.today()
+        assert past_monday < local_today()
         assert past_monday.weekday() == 0
 
         with app.app_context():

@@ -22,10 +22,11 @@ from app.models import (
 )
 from app.utils.booking_status import transition_booking, record_booking_created
 from app.utils.activity_log import record_admin_action
+from app.utils.dates import local_today
 
 
 def _next_weekday(target_dow):
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d
@@ -79,7 +80,7 @@ def _get_feed(flask_client, month=None):
 
 
 def _this_month():
-    today = datetime.date.today()
+    today = local_today()
     return today.strftime('%Y-%m')
 
 

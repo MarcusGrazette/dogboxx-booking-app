@@ -3,12 +3,12 @@ Tests for rich-text pickup notes: HTML is sanitized on save via
 /profile/update-pickup, and rendered safely (via |safe on already-sanitized
 content) on the walker pickup list.
 """
-from datetime import date
 
 from app import db
 from app.models import Booking, Dog, Walker
 from app.utils.sanitize import sanitize_rich_text
 from tests.conftest import login
+from app.utils.dates import local_today
 
 
 class TestPickupNotesSanitizeOnSave:
@@ -78,7 +78,7 @@ class TestPickupNotesSafeRendering:
         time."""
         with app.app_context():
             walker = Walker.query.filter_by(user_id=walker_user.id).first()
-            today = date.today()
+            today = local_today()
             db.session.get(Dog, dog.id).pickup_instructions = sanitize_rich_text(
                 '<h1>Gate</h1><p>Code <strong>1234</strong></p>'
                 '<script>alert(1)</script>'

@@ -18,6 +18,7 @@ from sqlalchemy import text
 
 from app import db
 from app.models import ActivityLog, PricingConfig, User
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'activity_logs', 'notifications', 'bookings', 'pricing_configs', 'users',
@@ -229,7 +230,7 @@ class TestActivityFeedRendersPricingNewsletterRows:
             'effective_from': '2026-10-01',
         })
 
-        month = datetime.date.today().strftime('%Y-%m')
+        month = local_today().strftime('%Y-%m')
         resp = client.get(f'/admin/activity?month={month}')
         assert resp.status_code == 200
         assert b'data-activity="admin"' in resp.data

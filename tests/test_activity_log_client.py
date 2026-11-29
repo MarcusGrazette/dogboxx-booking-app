@@ -9,7 +9,6 @@ entity_type/action/summary substring, mirroring TestRouteWiring in
 tests/test_booking_status_log.py. One feed-rendering assertion covers the
 'admin' bucket end-to-end (GET /admin/activity, `data-activity="admin"`).
 """
-import datetime
 import json
 import uuid
 
@@ -19,6 +18,7 @@ from sqlalchemy import text
 
 from app import db
 from app.models import ActivityLog, Client, Dog, DogOwner, User
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'activity_logs', 'notifications', 'dog_owners', 'dogs',
@@ -389,7 +389,7 @@ class TestActivityFeedRendersClientRows:
             firstname='Renamed', lastname='Smith', email='feedcheck@test.com',
         ))
 
-        month = datetime.date.today().strftime('%Y-%m')
+        month = local_today().strftime('%Y-%m')
         resp = client.get(f'/admin/activity?month={month}')
         assert resp.status_code == 200
         assert b'data-activity="admin"' in resp.data

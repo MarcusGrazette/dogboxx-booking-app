@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.services import booking_service
 from app.utils.booking_notify import notify_created
+from app.utils.dates import local_today
 from tests.conftest import login, make_user
 
 DAY = date(2099, 6, 2)                       # a Tuesday
@@ -92,7 +93,7 @@ class TestClientBooking:
 
     def test_same_day_reaches_admins_as_urgent(self, app, client, client_user, dog,
                                                 co_owner, admin_user, service_type):
-        today = Booking.query.session.execute(_db.select(_db.func.current_date())).scalar()
+        today = local_today()
         login(client, client_user.email)
         with patch('app.blueprints.client.views.bookings._is_same_day', return_value=True):
             resp = client.post('/book', json={'date': today.isoformat(), 'slot': 'Morning',
