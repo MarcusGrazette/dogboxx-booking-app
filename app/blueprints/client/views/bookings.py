@@ -350,21 +350,12 @@ def book_both():
     notify_created([b for _, _, b in final_created], actor=current_user,
                    by_admin=False, same_day=same_day)
 
-    try:
-        db.session.commit()
-    except IntegrityError:
-        # Concurrent-duplicate race on one of the two slots — unique index
-        # rejected it. Graceful 409 instead of a 500 (SECURITY_REVIEW.md #2).
-        db.session.rollback()
-        return jsonify({'success': False,
-                        'message': f'{dog.name} already has a booking for one of those slots.'}), 409
-    created = final_created
-
+    # Build the reply before the commit, which expires every loaded row —
+    # reading them afterwards would re-fetch each booking, dog and walker.
+    dog_name = dog.name
     has_pickup_notes = bool(dog and dog.pickup_instructions)
-
-    # Build response
     booking_payload = []
-    for slot, status, b in created:
+    for slot, status, b in final_created:
         booking_payload.append({
             'id':               b.id,
             'date_display':     booking_date.strftime('%a %-d %b'),
@@ -376,8 +367,17 @@ def book_both():
             'has_pickup_notes': has_pickup_notes,
         })
 
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Concurrent-duplicate race on one of the two slots — unique index
+        # rejected it. Graceful 409 instead of a 500 (SECURITY_REVIEW.md #2).
+        db.session.rollback()
+        return jsonify({'success': False,
+                        'message': f'{dog_name} already has a booking for one of those slots.'}), 409
+
     parts = []
-    for slot, status, _ in created:
+    for slot, status, _ in final_created:
         label = 'AM' if slot == 'Morning' else 'PM'
         word = 'waitlisted' if status == 'waitlisted' else ('confirmed' if status == 'confirmed' else 'requested')
         parts.append(f'{label} {word}')

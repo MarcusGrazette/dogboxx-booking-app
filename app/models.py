@@ -1,6 +1,7 @@
 from . import db
 from datetime import datetime, timezone
 from flask_login import UserMixin
+from sqlalchemy.orm import joinedload
 from .validators import password_strength_check
 
 
@@ -231,10 +232,34 @@ class Dog(db.Model):
     @property
     def owners_display(self):
         """Return owners' first names joined with ' & ', primary first.
-        E.g. 'Hugh' for a single owner, 'Hugh & Gillian' for two owners."""
+        E.g. 'Hugh' for a single owner, 'Hugh & Gillian' for two owners.
+
+        One query per dog — for a list of dogs use owners_display_map().
+        """
         ownerships = self.owners.order_by(DogOwner.role).all()  # 'primary' < 'secondary' alphabetically
         names = [o.user.firstname for o in ownerships if o.user and o.user.firstname]
         return ' & '.join(names) if names else ''
+
+    @classmethod
+    def owners_display_map(cls, dog_ids):
+        """{dog_id: owners_display} for many dogs in one query.
+
+        Dogs with no named owner are absent — look up with .get(id, '').
+        """
+        if not dog_ids:
+            return {}
+        ownerships = (
+            DogOwner.query
+            .options(joinedload(DogOwner.user))
+            .filter(DogOwner.dog_id.in_(dog_ids))
+            .order_by(DogOwner.dog_id, DogOwner.role)  # 'primary' < 'secondary' alphabetically
+            .all()
+        )
+        names_by_dog = {}
+        for o in ownerships:
+            if o.user and o.user.firstname:
+                names_by_dog.setdefault(o.dog_id, []).append(o.user.firstname)
+        return {dog_id: ' & '.join(names) for dog_id, names in names_by_dog.items()}
 
 
 class DogOwner(db.Model):

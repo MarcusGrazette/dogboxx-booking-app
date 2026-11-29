@@ -128,11 +128,12 @@ class TestPickupCardUsesPrimaryOwner:
 
 @contextmanager
 def _primary_owner_lookups():
-    """Capture the batched primary-owner lookup (filters dog_owners.dog_id IN …)."""
+    """Capture the batched primary-owner lookup (dog_owners.dog_id IN … AND
+    role = primary) — not the owner-names lookup, which has no role filter."""
     hits = []
 
     def _capture(conn, cursor, statement, params, context, executemany):
-        if re.search(r'dog_owners\.dog_id IN', statement):
+        if re.search(r'dog_owners\.dog_id IN', statement) and 'dog_owners.role =' in statement:
             hits.append(statement)
 
     event.listen(db.engine, 'before_cursor_execute', _capture)
@@ -160,3 +161,57 @@ class TestPrimaryOwnerLookupIsBatched:
             resp = client.get(f'/walker/pickups/{DATE_STR}')
         assert resp.status_code == 200
         assert len(hits) == 1
+
+
+# ── Owner names (FEATURES #109) ──────────────────────────────────────────────
+# The pickup card and the walker dog list show "Prima & Secunda". They used to
+# run one dog_owners query per dog (Dog.owners_display in the template); now
+# each page builds a Dog.owners_display_map in one query, however many dogs.
+
+OWNER_NAME_URLS = _pickup_urls() + ['/walker/dogs']
+
+
+def _add_dogs(h, n):
+    for i in range(n):
+        extra = Dog(name=f'Extra{i}')
+        db.session.add(extra)
+        db.session.flush()
+        db.session.add(DogOwner(dog_id=extra.id, user_id=h['primary_id'], role='primary'))
+        db.session.commit()
+        _book(h, h['primary_id'], dog_id=extra.id)
+
+
+def _dog_owner_queries(client, url):
+    hits = []
+
+    def _capture(conn, cursor, statement, params, context, executemany):
+        if 'FROM dog_owners' in statement:
+            hits.append(statement)
+
+    event.listen(db.engine, 'before_cursor_execute', _capture)
+    try:
+        resp = client.get(url)
+    finally:
+        event.remove(db.engine, 'before_cursor_execute', _capture)
+    assert resp.status_code == 200
+    return len(hits), resp.data.decode()
+
+
+class TestOwnerNamesAreBatched:
+
+    @pytest.mark.parametrize('url', OWNER_NAME_URLS)
+    def test_shows_every_owner_primary_first(self, app, client, household, url):
+        _book(household, household['secondary_id'])
+        login(client, household['walker_email'])
+        _, html = _dog_owner_queries(client, url)
+        assert 'Prima &amp; Secunda' in html
+
+    @pytest.mark.parametrize('url', OWNER_NAME_URLS)
+    def test_query_count_flat_as_dogs_are_added(self, app, client, household, url):
+        _book(household, household['primary_id'])
+        login(client, household['walker_email'])
+        one_dog, _ = _dog_owner_queries(client, url)
+        _add_dogs(household, 4)
+        five_dogs, html = _dog_owner_queries(client, url)
+        assert 'Extra3' in html
+        assert five_dogs == one_dog
