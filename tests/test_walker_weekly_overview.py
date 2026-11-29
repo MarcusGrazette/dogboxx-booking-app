@@ -12,6 +12,7 @@ from app import db
 from app.models import Booking, Walker
 from app.utils.weekly_schedule import get_week_start, WEEKDAY_LABELS
 from tests.conftest import login
+from app.utils.dates import local_today
 
 
 def _confirm_booking(user, dog, walker, service_type, date, slot):
@@ -64,7 +65,7 @@ class TestWeeklyOverviewContent:
         # Need at least one booking — an entirely empty week collapses to a
         # single empty-state card, same as the daily overview's empty state.
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Morning')
 
         resp = logged_in_walker.get('/walker/weekly')
@@ -79,7 +80,7 @@ class TestWeeklyOverviewContent:
         self, app, logged_in_walker, walker_user, dog, service_type, client_user
     ):
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Morning')
 
         resp = logged_in_walker.get('/walker/weekly')
@@ -97,7 +98,7 @@ class TestWeeklyOverviewContent:
         """Opening the page anchored on a Saturday should show that week's
         Mon-Fri (the week just finished), not silently roll to the next one."""
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Afternoon')
 
         saturday = week_start + datetime.timedelta(days=5)
@@ -108,7 +109,7 @@ class TestWeeklyOverviewContent:
     def test_prev_next_week_links_are_seven_days_apart(self, logged_in_walker):
         resp = logged_in_walker.get('/walker/weekly')
         html = resp.data.decode()
-        today = datetime.date.today()
+        today = local_today()
         week_start = get_week_start(today)
         prev_week = (week_start - datetime.timedelta(days=7)).strftime('%Y-%m-%d')
         next_week = (week_start + datetime.timedelta(days=7)).strftime('%Y-%m-%d')
@@ -122,7 +123,7 @@ class TestWeeklyOverviewContent:
         opens the ones they care about rather than the page dumping the
         whole week open on load."""
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Morning')
 
         resp = logged_in_walker.get('/walker/weekly')
@@ -135,7 +136,7 @@ class TestWeeklyOverviewContent:
         self, app, logged_in_walker, walker_user, dog, service_type, client_user
     ):
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         # Only Monday has a booking for this walker.
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Morning')
 
@@ -164,7 +165,7 @@ class TestWeeklyOverviewContent:
         db.session.add(other_walker)
         db.session.commit()
 
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         tuesday = week_start + datetime.timedelta(days=1)
         _confirm_booking(client_user, dog, other_walker, service_type, tuesday, 'Afternoon')
 

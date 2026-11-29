@@ -10,6 +10,7 @@ import datetime
 
 from app import db
 from app.models import Booking, ServiceType
+from app.utils.dates import local_today
 
 
 def _drop_in_service():
@@ -47,8 +48,8 @@ class TestUpcomingServiceFilter:
         """One walk + one drop-in on different dates (distinct slots/dates keep
         the active (dog,date,slot) unique index happy)."""
         drop_in = _drop_in_service()
-        d1 = datetime.date.today() + datetime.timedelta(days=1)
-        d2 = datetime.date.today() + datetime.timedelta(days=2)
+        d1 = local_today() + datetime.timedelta(days=1)
+        d2 = local_today() + datetime.timedelta(days=2)
         _booking(client_user, dog, service_type, d1)   # walk
         _booking(client_user, dog, drop_in, d2)        # drop-in
         db.session.commit()

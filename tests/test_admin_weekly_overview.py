@@ -15,6 +15,7 @@ from app import db
 from app.models import Booking, Walker
 from app.utils.weekly_schedule import get_week_start
 from tests.conftest import login, make_user
+from app.utils.dates import local_today
 
 WEEK = datetime.date(2026, 10, 19)  # a Monday — pinned, for tests that don't need "this week"
 
@@ -76,7 +77,7 @@ class TestWeeklyOverviewContent:
         db.session.add(walker)
         db.session.commit()
 
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, walker, service_type, week_start, 'Morning')
 
         resp = logged_in_admin.get('/admin/weekly-overview')
@@ -102,7 +103,7 @@ class TestWeeklyOverviewContent:
         db.session.add_all([busy_walker, idle_walker])
         db.session.commit()
 
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, busy_walker, service_type, week_start, 'Morning')
 
         resp = logged_in_admin.get('/admin/weekly-overview')
@@ -113,7 +114,7 @@ class TestWeeklyOverviewContent:
     def test_prev_next_week_links_are_seven_days_apart(self, logged_in_admin):
         resp = logged_in_admin.get('/admin/weekly-overview')
         html = resp.data.decode()
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         prev_week = (week_start - datetime.timedelta(days=7)).strftime('%Y-%m-%d')
         next_week = (week_start + datetime.timedelta(days=7)).strftime('%Y-%m-%d')
         assert f'/admin/weekly-overview/{prev_week}' in html
@@ -135,7 +136,7 @@ class TestTeamCopy:
 
     def test_team_and_walker_copy_buttons(self, app, logged_in_admin, dog, service_type, client_user):
         sarah_w, priya_w = self._two_walkers('copy')
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, sarah_w, service_type, week_start, 'Morning')
         _confirm_booking(client_user, dog, priya_w, service_type, week_start, 'Afternoon')
 
@@ -167,7 +168,7 @@ class TestTeamCopy:
         db.session.add(DogOwner(dog_id=second_dog.id, user_id=client_user.id, role='primary'))
         db.session.commit()
 
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         _confirm_booking(client_user, dog, sarah_w, service_type, week_start, 'Morning')
         _confirm_booking(client_user, second_dog, sarah_w, dropin, week_start, 'Morning')
 
@@ -194,7 +195,7 @@ class TestTeamCopy:
         db.session.add(walker)
         db.session.commit()
 
-        week_start = get_week_start(datetime.date.today())
+        week_start = get_week_start(local_today())
         next_week_start = week_start + datetime.timedelta(days=7)
         _confirm_booking(client_user, dog, walker, service_type, next_week_start, 'Morning')
 

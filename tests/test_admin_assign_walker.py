@@ -25,6 +25,7 @@ from app.models import (
     Booking, BookingStatusChange, Client, Dog, DogOwner, ServiceType, User, Walker,
     WalkerAdHocAvailability, WalkerSchedule, WalkerUnavailability,
 )
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'booking_status_changes', 'bookings', 'notifications',
@@ -45,7 +46,7 @@ def clean_tables(app):
 
 def _next_weekday(target_dow):
     """Return the nearest future date whose weekday() == target_dow (0=Mon)."""
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d

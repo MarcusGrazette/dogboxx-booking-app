@@ -675,6 +675,7 @@ def pickups(date_str=None):
     ctx['has_pickups'] = len(bookings) > 0
     ctx['double_booked_dog_ids'] = _double_booked_dog_ids(selected_date)
     ctx['pickup_contacts'] = _pickup_contacts(bookings)
+    ctx['owner_names'] = Dog.owners_display_map({b.dog_id for b in bookings if b.dog_id})
 
     return render_template("walker_pickups.html", **ctx)
 
@@ -929,7 +930,9 @@ def api_pickup_list(date_str):
                            has_pickups=len(bookings) > 0,
                            daily_message=daily_message,
                            double_booked_dog_ids=double_booked_dog_ids,
-                           pickup_contacts=_pickup_contacts(bookings))
+                           pickup_contacts=_pickup_contacts(bookings),
+                           owner_names=Dog.owners_display_map(
+                               {b.dog_id for b in bookings if b.dog_id}))
 
 
 @walker_bp.route("/api/daily-overview/<date_str>")
@@ -979,5 +982,6 @@ def dogs():
         "walker_dogs.html",
         dogs=all_dogs,
         primary_owners=primary_owners,
+        owner_names=Dog.owners_display_map([d.id for d in all_dogs]),
         today=local_today(),
     )
