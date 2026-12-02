@@ -15,6 +15,7 @@ from app.models import (
     User, Walker, WalkerSchedule, WalkerUnavailability, WalkerAdHocAvailability,
     Booking, Dog, DogOwner, Client, ServiceType, Notification,
 )
+from app.utils.dates import local_today
 
 
 TRUNCATE_ORDER = [
@@ -63,7 +64,7 @@ def _login(client, email):
 
 def _next_weekday(target_dow):
     """Return the next date with weekday() == target_dow (0=Mon)."""
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d
@@ -202,7 +203,7 @@ class TestScheduleChangesBatch:
             email = u.email
         _login(client, email)
         resp = client.post('/walker/schedule-changes/batch', json={
-            'start_date': (datetime.date.today() - datetime.timedelta(days=1)).isoformat(),
+            'start_date': (local_today() - datetime.timedelta(days=1)).isoformat(),
             'slots':      ['Morning'],
             'type':       'available',
         })
@@ -568,7 +569,7 @@ class TestBatchDeleteAdhocResetsBookings:
         """A stale ad-hoc row whose date has already passed must not touch a
         past (already-happened) confirmed booking when deleted — re-requesting
         a walk that already took place would be wrong, not just useless."""
-        past_date = datetime.date.today() - datetime.timedelta(days=3)
+        past_date = local_today() - datetime.timedelta(days=3)
         with app.app_context():
             walker_u, walker = _make_walker(email='walker_adhoc_past@test.com')
             walker_id = walker.id

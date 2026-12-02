@@ -21,10 +21,11 @@ from app.models import (
 )
 from app.capacity import is_slot_frozen
 from app.services.booking_service import create_booking
+from app.utils.dates import local_today
 
 
 def tomorrow():
-    return datetime.date.today() + datetime.timedelta(days=1)
+    return local_today() + datetime.timedelta(days=1)
 
 
 def make_user(email, role='client', is_admin=False):

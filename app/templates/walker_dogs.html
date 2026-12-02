@@ -104,7 +104,7 @@
                 {% if owner %}
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <i class="bi bi-person text-muted flex-shrink-0"></i>
-                    <span class="small fw-semibold">{{ dog.owners_display }}</span>
+                    <span class="small fw-semibold">{{ owner_names.get(dog.id, '') }}</span>
                 </div>
                 {% endif %}
 

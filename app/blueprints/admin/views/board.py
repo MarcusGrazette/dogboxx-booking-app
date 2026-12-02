@@ -8,35 +8,12 @@ import traceback
 
 from app.blueprints.admin import admin_bp
 from app.utils.decorators import admin_required
-from app.models import User, Booking, Walker, WalkerSchedule, WalkerUnavailability, WalkerAdHocAvailability, ServiceType, DogOwner, SlotFreeze
+from app.models import User, Booking, Dog, Walker, WalkerSchedule, WalkerUnavailability, WalkerAdHocAvailability, ServiceType, SlotFreeze
 from app import db
 from app.capacity import get_max_per_walker, get_walker_slot_count, get_available_walkers, acquire_booking_lock, eligible_walker_clause
 from app.utils.booking_notify import notify_assigned, notify_declined
 from app.utils.booking_status import transition_booking, InvalidTransitionError
 from app.utils.activity_log import record_admin_action
-
-
-def _batch_owners_display(dog_ids):
-    """Batch-build {dog_id: 'Hugh & Gillian'} for the given dog IDs.
-
-    Replaces per-booking calls to Dog.owners_display (one DogOwner query per
-    dog) with a single query — the board serialiser loop was running ~30-40
-    extra queries per board-data fetch (review #7).
-    """
-    if not dog_ids:
-        return {}
-    ownerships = (
-        DogOwner.query
-        .options(joinedload(DogOwner.user))
-        .filter(DogOwner.dog_id.in_(dog_ids))
-        .order_by(DogOwner.dog_id, DogOwner.role)  # 'primary' < 'secondary' alphabetically
-        .all()
-    )
-    names_by_dog = defaultdict(list)
-    for o in ownerships:
-        if o.user and o.user.firstname:
-            names_by_dog[o.dog_id].append(o.user.firstname)
-    return {dog_id: ' & '.join(names) for dog_id, names in names_by_dog.items()}
 
 
 def _booking_dict(b, both_slots_dog_ids=None, owners_display_map=None):
@@ -136,7 +113,7 @@ def _board_data(date_str, service_slug):
             )
             .all()
         )
-        owners_display_map = _batch_owners_display({b.dog_id for b in all_bookings if b.dog_id})
+        owners_display_map = Dog.owners_display_map({b.dog_id for b in all_bookings if b.dog_id})
 
         # Walkers on the board: default-schedule slots (regardless of
         # unavailability) plus ad hoc days; drop-ins only for drop-in walkers.
@@ -280,17 +257,15 @@ def assign_walker():
             transition_booking(booking, 'requested', actor_id=current_user.id,
                                walker_id=None, allowed_from={'confirmed'})
             booking.pickup_order = None
+            # Read before the commit, which expires the booking.
+            reply = {"id": booking.id, "walker_id": None, "walker_name": None,
+                     "slot": booking.slot}
             db.session.commit()
 
             return jsonify(
                 success=True,
                 message="Walker unassigned successfully",
-                booking={
-                    "id": booking.id,
-                    "walker_id": None,
-                    "walker_name": None,
-                    "slot": booking.slot
-                }
+                booking=reply,
             ), 200
 
         # Otherwise, assign to a walker (normal flow)
@@ -413,17 +388,19 @@ def assign_walker():
         notify_assigned(booking, actor=current_user, was_confirmed=was_confirmed,
                         old_slot=old_slot)
 
+        # Read before the commit, which expires the booking, walker and user.
+        reply = {
+            "id": booking.id,
+            "walker_id": walker.id,
+            "walker_name": walker.firstname,  # Walker property → walker.user.firstname
+            "slot": booking.slot,
+        }
         db.session.commit()
 
         return jsonify(
             success=True,
             message="Walker and slot assigned successfully",
-            booking={
-                "id": booking.id,
-                "walker_id": walker.id,
-                "walker_name": walker.firstname,  # Uses property method that accesses walker.user.firstname
-                "slot": booking.slot
-            }
+            booking=reply,
         ), 200
 
     except InvalidTransitionError:

@@ -22,6 +22,7 @@ from app.utils.notifications import (
     create_notification, get_unread_count, get_recent,
     mark_read, mark_all_read, NOTIF_DB_CAP,
 )
+from app.utils.dates import local_today
 
 
 # ---------------------------------------------------------------------------
@@ -530,7 +531,7 @@ class TestBookingNotifications:
             make_walker_profile(admin.id)
 
             # Dedicated walker with schedule for tomorrow
-            tom = datetime.date.today() + datetime.timedelta(days=1)
+            tom = local_today() + datetime.timedelta(days=1)
             walker_u = make_user(walker_email, role='walker')
             w = make_walker_profile(walker_u.id)
             sched = WalkerSchedule(

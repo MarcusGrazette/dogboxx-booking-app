@@ -23,6 +23,7 @@ from sqlalchemy import text
 
 from app import db
 from app.models import ActivityLog, Booking, Client, Dog, DogOwner, ServiceType, User, Walker, WalkerSchedule
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'activity_logs', 'notifications', 'bookings', 'dog_owners', 'dogs',
@@ -144,7 +145,7 @@ class TestScheduleJsonModal:
         booking-reset-on-removed-combo behaviour (test_walker_schedule_modal_reset.py
         covers this in depth — this is a light guard that the two chokepoints
         compose correctly in the same request)."""
-        monday = datetime.date.today() + datetime.timedelta(days=1)
+        monday = local_today() + datetime.timedelta(days=1)
         while monday.weekday() != 0:
             monday += datetime.timedelta(days=1)
 

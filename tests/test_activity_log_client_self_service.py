@@ -14,7 +14,6 @@ after user feedback during browser testing of PR #206). One feed-rendering
 assertion covers the 'admin' bucket + 'client' actor_type combination
 end-to-end.
 """
-import datetime
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -22,6 +21,7 @@ from sqlalchemy import text
 
 from app import db
 from app.models import ActivityLog, Client, Dog, DogOwner, User
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'activity_logs', 'notifications', 'bookings', 'dog_owners', 'dogs',
@@ -432,7 +432,7 @@ class TestActivityFeedRendersClientSelfServiceRows:
         # as the admin to view the feed.
         client.post('/auth/logout')
         _login(client, admin_email)
-        month = datetime.date.today().strftime('%Y-%m')
+        month = local_today().strftime('%Y-%m')
         resp = client.get(f'/admin/activity?month={month}')
         assert resp.status_code == 200
         html = resp.data.decode()

@@ -15,8 +15,7 @@ from flask import request, render_template, flash, redirect, url_for
 from flask_login import login_required
 
 from app.blueprints.admin import admin_bp
-from app.blueprints.admin.views.board import _batch_owners_display
-from app.models import Booking
+from app.models import Booking, Dog
 from app.utils.decorators import admin_required
 from app.utils.weekly_schedule import (
     get_week_start,
@@ -83,7 +82,7 @@ def weekly_overview(date_str=None):
         walkers=walkers,
         days=build_week_grid(bookings, week_start, [w['id'] for w in walkers]),
         both_walks=both_walks_keys(bookings),
-        owners=_batch_owners_display({b.dog_id for b in bookings if b.dog_id}),
+        owners=Dog.owners_display_map({b.dog_id for b in bookings if b.dog_id}),
         team_copy_text=team_copy_text,
         prev_week=(week_start - timedelta(days=7)).strftime('%Y-%m-%d'),
         next_week=(week_start + timedelta(days=7)).strftime('%Y-%m-%d'),

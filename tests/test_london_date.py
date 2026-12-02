@@ -6,7 +6,7 @@ between 00:00 and 01:00. Every date rule and date-defaulting page must use
 
 - the clock is frozen at 23:30 UTC on 14 July (00:30 on 15 July in London)
   and a few representative routes are checked against the London date
-- a source guard fails if a UTC "today" creeps back into app/
+- a source guard fails if a UTC "today" creeps back into app/ or tests/
 - browser side (FEATURES #104): app/static/js/dates.js is run under Node in
   several time zones, and a guard keeps toISOString() date strings out of
   every other script and template
@@ -71,22 +71,28 @@ class TestJustAfterMidnightInSummer:
 
 
 # A UTC "today": date.today() under any alias, datetime.now(...).date()
-# (incl. arithmetic before .date()), or a naive now() formatted as a date.
+# (incl. arithmetic before .date()), a naive now() formatted as a date, or
+# Postgres's CURRENT_DATE (the server's UTC date).
 _UTC_TODAY = re.compile(
     r'(?<!local_)\b\w*date\w*\.today\(\)'
     r'|\bnow\([^)]*\)[^\n]*?\)?\.date\(\)'
     r"|\bnow\(\)\.strftime\(['\"]%Y-%m-%d"
+    r'|\bcurrent_date\b',
+    re.IGNORECASE,
 )
 
 
-def test_no_utc_today_in_app():
-    root = pathlib.Path(__file__).resolve().parent.parent / 'app'
+# tests/ too (FEATURES #108): CI runs on UTC, so a test's UTC "today" is a
+# day behind the app's between 23:00 and midnight UTC in summer time.
+@pytest.mark.parametrize('tree', ['app', 'tests'])
+def test_no_utc_today(tree):
+    root = pathlib.Path(__file__).resolve().parent.parent / tree
     offenders = [
         f'{path.relative_to(root.parent)}:{n}: {line.strip()}'
         for path in sorted(root.rglob('*.py'))
         if path.name != 'dates.py'
         for n, line in enumerate(path.read_text().splitlines(), 1)
-        if _UTC_TODAY.search(line)
+        if not line.lstrip().startswith('#') and _UTC_TODAY.search(line)
     ]
     assert offenders == [], 'Use app.utils.dates.local_today():\n' + '\n'.join(offenders)
 

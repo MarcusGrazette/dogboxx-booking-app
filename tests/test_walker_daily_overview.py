@@ -8,10 +8,10 @@ partials/daily_overview.html now imports its walker-card macro from
 partials/_overview_macros.html instead of defining it inline. Both changes
 were meant to be behavior-preserving — these tests pin that down.
 """
-import datetime
 
 from app import db
 from app.models import Booking, Walker
+from app.utils.dates import local_today
 
 
 def _confirm_booking(user, dog, walker, service_type, date, slot):
@@ -33,7 +33,7 @@ class TestDailyOverviewStillWorks:
         self, app, logged_in_walker, walker_user, dog, service_type, client_user
     ):
         walker = Walker.query.filter_by(user_id=walker_user.id).first()
-        today = datetime.date.today()
+        today = local_today()
         _confirm_booking(client_user, dog, walker, service_type, today, 'Morning')
 
         resp = logged_in_walker.get(f'/walker/pickups/{today.strftime("%Y-%m-%d")}?view=overview')

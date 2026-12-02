@@ -26,6 +26,7 @@ from app.models import (
 from app.utils.booking_status import (
     transition_booking, record_booking_created, bulk_transition,
 )
+from app.utils.dates import local_today
 
 
 TRUNCATE_ORDER = [
@@ -49,7 +50,7 @@ def clean_tables(app):
 # ---------------------------------------------------------------------------
 
 def tomorrow():
-    return datetime.date.today() + datetime.timedelta(days=1)
+    return local_today() + datetime.timedelta(days=1)
 
 
 def make_user(email, role='client', is_admin=False):
@@ -548,7 +549,7 @@ class TestCancelSourceStateGuards:
 
     def test_client_cannot_cancel_past_booking(self, app, client):
         with app.app_context():
-            yesterday = datetime.date.today() - datetime.timedelta(days=1)
+            yesterday = local_today() - datetime.timedelta(days=1)
             b, user = seed_booking(status='confirmed', date=yesterday)
             db.session.commit()
             email, bid = user.email, b.id
@@ -566,7 +567,7 @@ class TestCancelSourceStateGuards:
         only the client-initiated branch is date-restricted."""
         with app.app_context():
             admin = make_user('admin_past_cancel@test.com', role='walker', is_admin=True)
-            yesterday = datetime.date.today() - datetime.timedelta(days=1)
+            yesterday = local_today() - datetime.timedelta(days=1)
             b, _ = seed_booking(status='confirmed', date=yesterday)
             db.session.commit()
             admin_email, bid = admin.email, b.id
@@ -588,7 +589,7 @@ class TestCancelNeverConfirmedNotBillable:
 
     def test_waitlisted_cancel_inside_window_not_billed(self, app, client):
         with app.app_context():
-            near = datetime.date.today() + datetime.timedelta(days=1)
+            near = local_today() + datetime.timedelta(days=1)
             b, user = seed_booking(status='waitlisted', date=near)
             db.session.commit()
             email, bid = user.email, b.id
@@ -604,7 +605,7 @@ class TestCancelNeverConfirmedNotBillable:
 
     def test_same_day_requested_cancel_not_billed(self, app, client):
         with app.app_context():
-            today = datetime.date.today()
+            today = local_today()
             b, user = seed_booking(status='requested', date=today)
             db.session.commit()
             email, bid = user.email, b.id
@@ -624,7 +625,7 @@ class TestCancelNeverConfirmedNotBillable:
         for is_billable_cancellation() to re-derive later (review follow-up,
         2026-09-23)."""
         with app.app_context():
-            near = datetime.date.today() + datetime.timedelta(days=1)
+            near = local_today() + datetime.timedelta(days=1)
             b, user = seed_booking(status='confirmed', date=near)
             db.session.commit()
             email, bid = user.email, b.id
@@ -640,7 +641,7 @@ class TestCancelNeverConfirmedNotBillable:
 
     def test_confirmed_early_client_cancel_persists_explicit_false(self, app, client):
         with app.app_context():
-            far = datetime.date.today() + datetime.timedelta(days=30)
+            far = local_today() + datetime.timedelta(days=30)
             b, user = seed_booking(status='confirmed', date=far)
             db.session.commit()
             email, bid = user.email, b.id
@@ -660,7 +661,7 @@ class TestCancelNeverConfirmedNotBillable:
         already-cancelled booking is billed."""
         from app.utils.invoicing import is_billable_cancellation
         with app.app_context():
-            near = datetime.date.today() + datetime.timedelta(days=1)
+            near = local_today() + datetime.timedelta(days=1)
             b, user = seed_booking(status='confirmed', date=near)
             db.session.commit()
             email, bid = user.email, b.id

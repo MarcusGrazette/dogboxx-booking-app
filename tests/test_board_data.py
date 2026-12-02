@@ -160,7 +160,7 @@ class TestBoardDataErrors:
     def test_unexpected_error_is_logged_json_500_on_both_boards(self, logged_in_admin):
         _setup()
         for url in (f'/admin/api/board-data/{DATE}', f'/admin/api/drop-in-board-data/{DATE}'):
-            with patch('app.blueprints.admin.views.board._batch_owners_display',
+            with patch('app.models.Dog.owners_display_map',
                        side_effect=RuntimeError('boom')):
                 resp = logged_in_admin.get(url)
             assert resp.status_code == 500

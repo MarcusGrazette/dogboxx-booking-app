@@ -9,7 +9,7 @@ Covers:
 - /admin/broadcasts/preview JSON endpoint.
 - Auth: non-admins are blocked.
 """
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import text
@@ -20,6 +20,7 @@ from app.models import (
     Booking, Broadcast, Client, Dog, DogOwner, Notification, ServiceType, User
 )
 from app.utils.broadcasts import resolve_recipients
+from app.utils.dates import local_today
 
 
 TRUNCATE_ORDER = [
@@ -101,13 +102,13 @@ class TestResolveRecipients:
 
     def test_returns_empty_when_no_bookings(self, app):
         with app.app_context():
-            result = resolve_recipients(date.today(), 'all')
+            result = resolve_recipients(local_today(), 'all')
             assert result == []
 
     def test_morning_scope_matches_morning_half_day_am_and_full_day(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             # Three different clients, three slot types, all should match 'morning'
             u1 = _user('m@bcast-test.com'); _client(u1.id); dog1 = _dog('A'); _own(dog1.id, u1.id)
             u2 = _user('ha@bcast-test.com'); _client(u2.id); dog2 = _dog('B'); _own(dog2.id, u2.id)
@@ -124,7 +125,7 @@ class TestResolveRecipients:
     def test_morning_scope_excludes_afternoon_only_bookings(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=2)
+            d = local_today() + timedelta(days=2)
             u_am = _user('am@bcast-test.com'); _client(u_am.id); d_am = _dog('AM'); _own(d_am.id, u_am.id)
             u_pm = _user('pm@bcast-test.com'); _client(u_pm.id); d_pm = _dog('PM'); _own(d_pm.id, u_pm.id)
             _booking(u_am.id, d_am.id, st.id, d, 'Morning')
@@ -138,7 +139,7 @@ class TestResolveRecipients:
     def test_afternoon_scope_matches_afternoon_half_day_pm_and_full_day(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=3)
+            d = local_today() + timedelta(days=3)
             u1 = _user('a@bcast-test.com'); _client(u1.id); d1 = _dog('A'); _own(d1.id, u1.id)
             u2 = _user('hp@bcast-test.com'); _client(u2.id); d2 = _dog('B'); _own(d2.id, u2.id)
             u3 = _user('fd2@bcast-test.com'); _client(u3.id); d3 = _dog('C'); _own(d3.id, u3.id)
@@ -156,7 +157,7 @@ class TestResolveRecipients:
     def test_all_scope_matches_every_slot(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=4)
+            d = local_today() + timedelta(days=4)
             u_am = _user('am@bcast-test.com'); _client(u_am.id); d_am = _dog('A'); _own(d_am.id, u_am.id)
             u_pm = _user('pm@bcast-test.com'); _client(u_pm.id); d_pm = _dog('B'); _own(d_pm.id, u_pm.id)
             _booking(u_am.id, d_am.id, st.id, d, 'Morning')
@@ -170,7 +171,7 @@ class TestResolveRecipients:
     def test_excludes_cancelled_rejected_completed_waitlisted_requested(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=5)
+            d = local_today() + timedelta(days=5)
             for status in ('cancelled', 'rejected', 'completed', 'waitlisted', 'requested'):
                 u = _user(f'{status}@bcast-test.com')
                 _client(u.id)
@@ -184,7 +185,7 @@ class TestResolveRecipients:
     def test_includes_modified_status(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=6)
+            d = local_today() + timedelta(days=6)
             u = _user('mod@bcast-test.com'); _client(u.id); dg = _dog('M'); _own(dg.id, u.id)
             _booking(u.id, dg.id, st.id, d, 'Morning', status='modified')
             db.session.commit()
@@ -196,7 +197,7 @@ class TestResolveRecipients:
     def test_includes_secondary_owners(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=7)
+            d = local_today() + timedelta(days=7)
             primary = _user('primary@bcast-test.com'); _client(primary.id)
             secondary = _user('secondary@bcast-test.com'); _client(secondary.id)
             shared = _dog('Shared')
@@ -212,7 +213,7 @@ class TestResolveRecipients:
     def test_deduplicates_client_with_multiple_bookings(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=8)
+            d = local_today() + timedelta(days=8)
             u = _user('dup@bcast-test.com'); _client(u.id)
             d1 = _dog('First'); _own(d1.id, u.id)
             d2 = _dog('Second'); _own(d2.id, u.id)
@@ -230,7 +231,7 @@ class TestResolveRecipients:
     def test_excludes_inactive_users(self, app):
         with app.app_context():
             st = _service_type()
-            d = date.today() + timedelta(days=9)
+            d = local_today() + timedelta(days=9)
             u = _user('inactive@bcast-test.com'); _client(u.id)
             u.active = False
             dg = _dog('X'); _own(dg.id, u.id)
@@ -242,7 +243,7 @@ class TestResolveRecipients:
     def test_invalid_scope_raises(self, app):
         with app.app_context():
             with pytest.raises(ValueError):
-                resolve_recipients(date.today(), 'evening')
+                resolve_recipients(local_today(), 'evening')
 
 
 # ── Route: POST /admin/broadcasts ──────────────────────────────────────────
@@ -267,7 +268,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@b-bcast.test.com', firstname='Admin', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@b-bcast.test.com', firstname='Alice'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -312,7 +313,7 @@ class TestBroadcastSend:
             admin = _user('admin@bm-bcast.test.com', firstname='Admin',
                           role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@bm-bcast.test.com', firstname='Alice'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -349,7 +350,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@bh-bcast.test.com', firstname='Admin', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@bh-bcast.test.com', firstname='Alice'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -398,7 +399,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@bx-bcast.test.com', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@bx-bcast.test.com'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -434,7 +435,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@bp-bcast.test.com', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@bp-bcast.test.com'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -463,7 +464,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@b2-bcast.test.com', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c@b2-bcast.test.com'); _client(c1.id)
             dog1 = _dog('Dog'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -491,7 +492,7 @@ class TestBroadcastSend:
 
         _login(client, admin_email)
         resp = client.post('/admin/broadcasts', data={
-            'scope_date': (date.today() + timedelta(days=10)).isoformat(),
+            'scope_date': (local_today() + timedelta(days=10)).isoformat(),
             'scope_slot': 'all',
             'subject': 'X', 'body': 'Y',
             'channel_bell': 'on', 'channel_email': 'on',
@@ -506,7 +507,7 @@ class TestBroadcastSend:
         with app.app_context():
             admin = _user('admin@b4-bcast.test.com', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c@b4-bcast.test.com'); _client(c1.id)
             dog1 = _dog('D'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -612,7 +613,7 @@ class TestBroadcastPreview:
         with app.app_context():
             admin = _user('admin@p-bcast.test.com', role='walker', is_admin=True)
             st = _service_type()
-            d = date.today() + timedelta(days=1)
+            d = local_today() + timedelta(days=1)
             c1 = _user('c1@p-bcast.test.com', firstname='Alice'); _client(c1.id)
             dog1 = _dog('Daisy'); _own(dog1.id, c1.id)
             _booking(c1.id, dog1.id, st.id, d, 'Morning')
@@ -645,7 +646,7 @@ class TestBroadcastPreview:
             admin_email = admin.email
 
         _login(client, admin_email)
-        iso = date.today().isoformat()
+        iso = local_today().isoformat()
         resp = client.get(f'/admin/broadcasts/preview?scope_date={iso}&scope_slot=evening')
         assert resp.status_code == 400
 
@@ -661,7 +662,7 @@ class TestBroadcastDeepLink:
             admin_email = admin.email
 
         _login(client, admin_email)
-        target = (date.today() + timedelta(days=2)).isoformat()
+        target = (local_today() + timedelta(days=2)).isoformat()
         resp = client.get(
             f'/admin/broadcasts?scope_date={target}&scope_slot=morning'
         )
@@ -692,7 +693,7 @@ class TestBroadcastDeepLink:
         assert resp.status_code == 200
         html = resp.data.decode()
         # Falls back to today
-        assert f'value="{date.today().isoformat()}"' in html
+        assert f'value="{local_today().isoformat()}"' in html
         # Falls back to scope_all
         all_idx = html.find('id="scope_all"')
         snippet = html[max(0, all_idx - 50):all_idx + 300]
@@ -726,10 +727,10 @@ class TestBroadcastHistory:
         with app.app_context():
             admin = _user('admin@h1-bcast.test.com', role='walker', is_admin=True)
             now = datetime.now(timezone.utc)
-            _broadcast_row(admin.id, date.today(),
+            _broadcast_row(admin.id, local_today(),
                            subject='Most recent',
                            sent_at=now)
-            _broadcast_row(admin.id, date.today() - timedelta(days=2),
+            _broadcast_row(admin.id, local_today() - timedelta(days=2),
                            subject='Older one',
                            sent_at=now - timedelta(days=2))
             db.session.commit()
@@ -767,15 +768,15 @@ class TestBulkDeleteOldBroadcasts:
             admin = _user('admin@bd1-bcast.test.com', role='walker', is_admin=True)
             now = datetime.now(timezone.utc)
             # Old — should be deleted
-            old = _broadcast_row(admin.id, date.today() - timedelta(days=60),
+            old = _broadcast_row(admin.id, local_today() - timedelta(days=60),
                                  subject='Ancient',
                                  sent_at=now - timedelta(days=45))
             # Borderline (30 days exactly) — keeps
-            borderline = _broadcast_row(admin.id, date.today() - timedelta(days=29),
+            borderline = _broadcast_row(admin.id, local_today() - timedelta(days=29),
                                         subject='Borderline',
                                         sent_at=now - timedelta(days=29))
             # Recent — keeps
-            recent = _broadcast_row(admin.id, date.today(),
+            recent = _broadcast_row(admin.id, local_today(),
                                     subject='Fresh',
                                     sent_at=now)
             db.session.commit()

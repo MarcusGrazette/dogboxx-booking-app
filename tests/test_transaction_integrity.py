@@ -31,6 +31,7 @@ from app import db
 from app.models import (
     User, Client, Dog, DogOwner, Walker, WalkerSchedule, ServiceType, Booking,
 )
+from app.utils.dates import local_today
 
 TRUNCATE_ORDER = [
     'activity_logs', 'booking_status_changes', 'bookings', 'notifications',
@@ -50,7 +51,7 @@ def clean_tables(app):
 
 def _weekday_soon():
     """Next Mon-Fri date at least a day out — DogBoxx doesn't operate weekends."""
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() > 4:
         d += datetime.timedelta(days=1)
     return d

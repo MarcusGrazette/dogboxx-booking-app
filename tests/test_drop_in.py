@@ -19,6 +19,7 @@ from app.models import (
     WalkerUnavailability, ServiceType, Booking, Notification,
 )
 from app.capacity import get_drop_in_capacity, check_availability
+from app.utils.dates import local_today
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +127,7 @@ def login(flask_client, email, password='Testpass1!'):
 
 
 def tomorrow():
-    return datetime.date.today() + datetime.timedelta(days=1)
+    return local_today() + datetime.timedelta(days=1)
 
 
 def post_book_drop_in(flask_client, date, slot):
@@ -386,7 +387,7 @@ class TestBookDropIn:
             db.session.commit()
 
         login(client, 'di_past@test.com')
-        yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+        yesterday = (local_today() - datetime.timedelta(days=1)).isoformat()
         resp = post_book_drop_in(client, yesterday, 'Morning')
 
         assert resp.status_code == 400

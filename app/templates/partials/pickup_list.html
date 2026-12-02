@@ -62,7 +62,7 @@
 
                         <!-- Row 2: Owner name + address -->
                         <div class="d-flex align-items-center gap-3 flex-wrap mt-1">
-                            <span class="text-muted small"><i class="bi bi-person me-1"></i>{{ b.dog.owners_display if b.dog else (b.user.full_name if b.user else 'Unknown client') }}</span>
+                            <span class="text-muted small"><i class="bi bi-person me-1"></i>{{ owner_names.get(b.dog_id, '') if b.dog else (b.user.full_name if b.user else 'Unknown client') }}</span>
                             {% if client and client.street_address %}
                             <span class="text-muted small"><i class="bi bi-house me-1"></i>{{ client.street_address.replace('\n', ', ') }}{% if client.postal_code %}, {{ client.postal_code | upper }}{% endif %}</span>
                             {% endif %}

@@ -19,10 +19,11 @@ from app.models import (
     User, Client, Walker, Dog, DogOwner, Booking, ServiceType, Notification, Closure,
     WalkerSchedule,
 )
+from app.utils.dates import local_today
 
 
 def _next_weekday(target_dow):
-    d = datetime.date.today() + datetime.timedelta(days=1)
+    d = local_today() + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d

@@ -18,6 +18,7 @@ from werkzeug.security import generate_password_hash
 
 from app import db
 from app.models import Booking, BookingStatusChange, Walker, WalkerSchedule, Notification, ServiceType
+from app.utils.dates import local_today
 
 
 def _make_drop_in_service():
@@ -38,7 +39,7 @@ def _make_drop_in_service():
 
 def _next_weekday(target_dow, after=None):
     """Nearest future date whose weekday() == target_dow (0=Mon)."""
-    d = (after or datetime.date.today()) + datetime.timedelta(days=1)
+    d = (after or local_today()) + datetime.timedelta(days=1)
     while d.weekday() != target_dow:
         d += datetime.timedelta(days=1)
     return d
@@ -143,7 +144,7 @@ class TestCancelPreviewDayFilter:
     def test_preview_caps_serialised_list_at_ten(self, client_user, dog, service_type,
                                                  logged_in_admin):
         """count is the true total; the bookings list is capped at 10."""
-        start_date = datetime.date.today() + datetime.timedelta(days=1)
+        start_date = local_today() + datetime.timedelta(days=1)
         dates = [start_date + datetime.timedelta(days=i) for i in range(12)]
         _seed_bookings(client_user, dog, service_type, dates)
 
@@ -300,8 +301,8 @@ class TestBulkCancelLateFeeBilling:
     def test_late_bookings_bill_by_default(self, client_user, dog, service_type,
                                            admin_user, logged_in_admin):
         # Both dates within the 5-day notice window → late. Confirmed, so billable.
-        d1 = datetime.date.today() + datetime.timedelta(days=1)
-        d2 = datetime.date.today() + datetime.timedelta(days=2)
+        d1 = local_today() + datetime.timedelta(days=1)
+        d2 = local_today() + datetime.timedelta(days=2)
         ids = self._seed_confirmed_bookings(client_user, dog, service_type, [d1, d2])
         resp = logged_in_admin.post(
             f'/admin/dogs/{dog.id}/bulk-cancel',
@@ -314,7 +315,7 @@ class TestBulkCancelLateFeeBilling:
 
     def test_waive_late_fee_sets_false(self, client_user, dog, service_type,
                                        admin_user, logged_in_admin):
-        d1 = datetime.date.today() + datetime.timedelta(days=1)
+        d1 = local_today() + datetime.timedelta(days=1)
         ids = self._seed_confirmed_bookings(client_user, dog, service_type, [d1])
         resp = logged_in_admin.post(
             f'/admin/dogs/{dog.id}/bulk-cancel',
@@ -330,7 +331,7 @@ class TestBulkCancelLateFeeBilling:
         # Outside the 5-day window → not late → explicitly not billed. Stored
         # as False rather than None so a later change to the notice-days
         # setting can't re-bill it (see bill_cancellation_for).
-        far = datetime.date.today() + datetime.timedelta(days=20)
+        far = local_today() + datetime.timedelta(days=20)
         ids = _seed_bookings(client_user, dog, service_type, [far])
         resp = logged_in_admin.post(
             f'/admin/dogs/{dog.id}/bulk-cancel',
@@ -345,7 +346,7 @@ class TestBulkCancelLateFeeBilling:
         # Inside the notice window, but still 'requested' — no walker time was
         # ever committed, so it must not bill even though it's "late" and the
         # admin didn't waive.
-        d1 = datetime.date.today() + datetime.timedelta(days=1)
+        d1 = local_today() + datetime.timedelta(days=1)
         ids = _seed_bookings(client_user, dog, service_type, [d1])
         resp = logged_in_admin.post(
             f'/admin/dogs/{dog.id}/bulk-cancel',
@@ -364,7 +365,7 @@ class TestCancelServiceFilter:
         """A walk (Morning) and a drop-in (Afternoon) on the same near date.
         Different slots dodge the partial unique index on (dog, date, slot)."""
         drop_in = _make_drop_in_service()
-        day = datetime.date.today() + datetime.timedelta(days=10)
+        day = local_today() + datetime.timedelta(days=10)
         walk = Booking(user_id=user.id, dog_id=dog.id,
                        service_type_id=walk_service.id, date=day,
                        slot='Morning', status='requested')

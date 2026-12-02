@@ -361,20 +361,20 @@ def book_for_dog():
 
         date_str_fmt     = booking_date.strftime('%a %-d %b')
         notify_created(bookings_created, actor=current_user, by_admin=True)
-        db.session.commit()
 
+        # Build the reply before the commit, which expires every loaded row —
+        # reading them afterwards would re-fetch the bookings, dog and service.
+        statuses = [b.status for b in bookings_created]
         if len(bookings_created) == 1:
-            b = bookings_created[0]
-            return jsonify(success=True, status=b.status,
-                           message=f"{service.name} {b.status} for {dog.name} on {date_str_fmt}")
+            msg = f"{service.name} {statuses[0]} for {dog.name} on {date_str_fmt}"
+        elif len(set(statuses)) == 1:
+            msg = f"Both {service_label}s {statuses[0]} for {dog.name} on {date_str_fmt}"
         else:
-            statuses = [b.status for b in bookings_created]
-            if len(set(statuses)) == 1:
-                msg = f"Both {service_label}s {statuses[0]} for {dog.name} on {date_str_fmt}"
-            else:
-                parts = [f"{b.slot}: {b.status}" for b in bookings_created]
-                msg = f"{service.name} bookings for {dog.name} on {date_str_fmt} — {', '.join(parts)}"
-            return jsonify(success=True, status=statuses[0], message=msg)
+            parts = [f"{b.slot}: {b.status}" for b in bookings_created]
+            msg = f"{service.name} bookings for {dog.name} on {date_str_fmt} — {', '.join(parts)}"
+
+        db.session.commit()
+        return jsonify(success=True, status=statuses[0], message=msg)
 
     except Exception as e:
         db.session.rollback()
