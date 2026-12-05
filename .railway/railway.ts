@@ -72,8 +72,20 @@ export default defineRailway(() => {
     "0 9,10 * * 1-5",
   );
 
+  // Nightly pg_dump → R2 over the private network (FEATURES #101). Its own
+  // image (backup/Dockerfile, FROM postgres:18) so pg_dump matches the server;
+  // the image's CMD runs backup/backup.sh. Variables (set in the dashboard):
+  // DATABASE_URL=${{Postgres.DATABASE_URL}}, R2_ACCESS_KEY_ID,
+  // R2_SECRET_ACCESS_KEY, R2_ENDPOINT_URL, optional SENTRY_CRON_URL.
+  const dbBackup = service("db-backup", {
+    source: repo,
+    build: { builder: "DOCKERFILE" as const, dockerfilePath: "backup/Dockerfile" },
+    replicas: { [region]: 1 },
+    deploy: { cronSchedule: "0 2 * * *", restartPolicyType: "NEVER" },
+  });
+
   return project("disciplined-creation", {
     variables: { managed: false },
-    resources: [web, webVolume, sessionCleanup, reconcileUploads, walkerSummaries],
+    resources: [web, webVolume, sessionCleanup, reconcileUploads, walkerSummaries, dbBackup],
   });
 });
