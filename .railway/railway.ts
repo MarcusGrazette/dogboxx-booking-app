@@ -76,7 +76,8 @@ export default defineRailway(() => {
   // image (backup/Dockerfile, FROM postgres:18) so pg_dump matches the server;
   // the image's CMD runs backup/backup.sh. Variables (set in the dashboard):
   // DATABASE_URL=${{Postgres.DATABASE_URL}}, R2_ACCESS_KEY_ID,
-  // R2_SECRET_ACCESS_KEY, R2_ENDPOINT_URL, optional SENTRY_CRON_URL.
+  // R2_SECRET_ACCESS_KEY, R2_ENDPOINT_URL, optional SENTRY_DSN=${{web.SENTRY_DSN}}
+  // (the script defines the Sentry Cron monitor; keep its schedule in step).
   const dbBackup = service("db-backup", {
     source: repo,
     build: { builder: "DOCKERFILE" as const, dockerfilePath: "backup/Dockerfile" },

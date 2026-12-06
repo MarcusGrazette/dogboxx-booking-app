@@ -10,18 +10,45 @@
 # can't overwrite the first.
 #
 # Required variables: DATABASE_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
-# R2_ENDPOINT_URL. Optional: SENTRY_CRON_URL (a Sentry Cron monitor's check-in
-# URL, without the query string) — reports in_progress / ok / error so Sentry
-# alerts on a failed run and on a run that never starts.
+# R2_ENDPOINT_URL. Optional: SENTRY_DSN — reports each run to the Sentry Cron
+# monitor `db-backup` (in_progress, then ok or error), so Sentry alerts on a
+# failed run and on a run that never starts. The in_progress check-in carries
+# MONITOR_CONFIG, which creates the monitor or updates it to match: the monitor
+# is defined here, not in the Sentry dashboard.
 set -euo pipefail
 
 BUCKET="${BACKUP_BUCKET:-dogboxx-db-backups}"
 MIN_SIZE=10240
 
+# Keep the schedule in step with db-backup's cronSchedule in .railway/railway.ts.
+MONITOR_SLUG="db-backup"
+MONITOR_CONFIG='{"schedule": {"type": "crontab", "value": "0 2 * * *"},
+  "timezone": "UTC", "checkin_margin": 15, "max_runtime": 15,
+  "failure_issue_threshold": 1, "recovery_threshold": 1}'
+
+# Check-in URL from the DSN (https://<key>@<host>/<project_id>):
+# https://<host>/api/<project_id>/cron/<slug>/<key>/
+CRON_URL=""
+if [ -n "${SENTRY_DSN:-}" ]; then
+    if [[ "$SENTRY_DSN" =~ ^(https?)://([^@/]+)@([^/]+)/([0-9]+)/?$ ]]; then
+        CRON_URL="${BASH_REMATCH[1]}://${BASH_REMATCH[3]}/api/${BASH_REMATCH[4]}/cron/${MONITOR_SLUG}/${BASH_REMATCH[2]}/"
+    else
+        echo "warning: SENTRY_DSN not in the expected form; skipping Sentry check-ins" >&2
+    fi
+fi
+# Pairs this run's in_progress check-in with its ok/error.
+CHECK_IN_ID="$(cat /proc/sys/kernel/random/uuid)"
+
 checkin() {
     # Best-effort: a Sentry outage must never fail the backup itself.
-    if [ -n "${SENTRY_CRON_URL:-}" ]; then
-        curl -fsS -m 10 -o /dev/null "${SENTRY_CRON_URL}?status=$1" \
+    [ -n "$CRON_URL" ] || return 0
+    if [ "$1" = in_progress ]; then
+        curl -fsS -m 10 -o /dev/null -X POST "${CRON_URL}?check_in_id=${CHECK_IN_ID}" \
+            -H 'Content-Type: application/json' \
+            --data "{\"check_in_id\": \"${CHECK_IN_ID}\", \"status\": \"in_progress\", \"monitor_config\": ${MONITOR_CONFIG}}" \
+            || echo "warning: Sentry check-in ($1) failed" >&2
+    else
+        curl -fsS -m 10 -o /dev/null "${CRON_URL}?check_in_id=${CHECK_IN_ID}&status=$1" \
             || echo "warning: Sentry check-in ($1) failed" >&2
     fi
 }
