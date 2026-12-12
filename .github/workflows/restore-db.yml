@@ -67,9 +67,9 @@ jobs:
         run: |
           set -euo pipefail
           echo "Restoring from: $KEY"
-          # psql from the same postgres:18 image backup.yml dumps with — the
-          # runner's apt client is an older major version that doesn't know
-          # newer dump commands such as \restrict.
+          # psql from postgres:18, the major version the db-backup cron dumps
+          # with (backup/Dockerfile) — the runner's apt client is an older
+          # major version that doesn't know newer dump commands such as \restrict.
           aws s3 cp "s3://dogboxx-db-backups/$KEY" - --endpoint-url "$R2_ENDPOINT_URL" \
             | gunzip \
             | docker run --rm -i postgres:18 psql "$DATABASE_PUBLIC_URL"
