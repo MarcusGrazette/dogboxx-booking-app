@@ -9,6 +9,12 @@ name: Restore Database from Backup
 #      (production Postgres). Any other confirm value is a dry run — the job
 #      reports which dump it would restore and skips the restore step.
 #   3. The --clean dump drops and recreates all tables before restoring data
+#
+# Postgres's public address is normally off, and each switch-on gets a new
+# host and port. Before a real restore: switch it on and set the
+# DATABASE_PUBLIC_URL secret from Postgres's variable; afterwards switch it off
+# and delete the secret (handbook: railway.md "Public database address").
+# A dry run needs neither.
 
 on:
   workflow_dispatch:
