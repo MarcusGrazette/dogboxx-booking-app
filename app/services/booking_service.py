@@ -12,6 +12,12 @@ differ enough between client/admin and single/bulk paths that embedding them her
 would require complex parameterisation with no real benefit.
 """
 
+import logging
+import uuid
+from dataclasses import dataclass, field
+
+from sqlalchemy.exc import IntegrityError
+
 from app import db
 from app.models import Booking, Dog, ServiceType
 from app.capacity import (
@@ -130,3 +136,94 @@ def create_booking(
             auto_confirmed = True
 
     return booking, auto_confirmed
+
+
+# Statuses that don't hold a slot — the complement of the partial unique index
+# on (dog_id, date, slot) in models.py, so "already booked" here matches what
+# the index would refuse. ('completed' is a fossil label; kept to match it.)
+_FREE_STATUSES = ('cancelled', 'rejected', 'completed')
+
+
+@dataclass
+class SeriesResult:
+    """What create_booking_series() did. `made` holds the saved bookings, for
+    the caller's notify_created(); `failed` means it stopped part-way."""
+    made: list = field(default_factory=list)
+    confirmed: int = 0
+    requested: int = 0
+    waitlisted: int = 0
+    skipped: int = 0
+    failed: bool = False
+
+
+def create_booking_series(pairs, *, dog, user_id, service, actor_id, by_admin=False):
+    """Create one booking per (date, slot) pair — the shared loop behind the
+    client /recurring_booking and admin /recurring_for_dog routes.
+
+    Callers validate their own input, build `pairs` (unique, in order), cap the
+    size with MAX_RECURRING_SERIES, and send the notifications for
+    `result.made` afterwards (notify_created, then commit).
+
+    - A pair the dog already holds in any service is skipped, as is one that
+      create_booking() refuses (CapacityError) or that loses a duplicate race
+      (IntegrityError from the unique index).
+    - Commits after each booking: create_booking()'s advisory lock is
+      transaction-scoped, so one long transaction would hold every lock in the
+      series until the end, blocking other bookings on those slots.
+    - An unexpected error stops the series with `failed=True`; what was
+      committed stays (retrying the same range skips it and books the rest).
+    - by_admin: an admin booking on the client's behalf — may book closed
+      dates (admin_override) and records the admin as created_by.
+    - One batch_id for the series, so the activity feed groups it.
+    """
+    result = SeriesResult()
+    if not pairs:
+        return result
+
+    # One query for the dog's existing bookings across the whole range, not one
+    # per pair. A booking made by someone else meanwhile is still caught by the
+    # unique index (the IntegrityError branch below).
+    dates = [d for d, _ in pairs]
+    taken = set(
+        db.session.query(Booking.date, Booking.slot)
+        .filter(Booking.dog_id == dog.id,
+                Booking.date.between(min(dates), max(dates)),
+                Booking.status.notin_(_FREE_STATUSES))
+        .all()
+    )
+    batch_id = uuid.uuid4().hex
+
+    try:
+        for d, slot in pairs:
+            if (d, slot) in taken:
+                result.skipped += 1
+                continue
+            try:
+                booking, _ = create_booking(
+                    dog=dog, user_id=user_id, date=d, slot=slot, service=service,
+                    actor_id=actor_id, batch_id=batch_id,
+                    admin_override=by_admin,
+                    created_by_id=actor_id if by_admin else None,
+                )
+            except (CapacityError, IntegrityError):
+                db.session.rollback()
+                result.skipped += 1
+                continue
+
+            # Read before the commit, which expires every loaded object.
+            if booking.status == 'confirmed':
+                result.confirmed += 1
+            elif booking.status == 'waitlisted':
+                result.waitlisted += 1
+            else:
+                result.requested += 1
+
+            db.session.commit()
+            taken.add((d, slot))
+            result.made.append(booking)
+    except Exception:
+        db.session.rollback()
+        logging.exception("Recurring booking series failed part-way")
+        result.failed = True
+
+    return result
