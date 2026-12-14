@@ -103,6 +103,7 @@ document.addEventListener('DOMContentLoaded', function () {
             resultDiv.style.display = 'none';
             submitBtn.disabled = false;
             submitBtn.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Book';
+            largeArmed = false;
             syncServiceUI();
 
             modal.show();
@@ -122,6 +123,8 @@ document.addEventListener('DOMContentLoaded', function () {
             singleSlotGroup.style.display = 'block';
             recurPanel.style.display      = 'none';
             recurCount.style.display      = 'none';
+            largeArmed = false;
+            resultDiv.style.display = 'none';
             submitBtn.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Book';
         }
     });
@@ -137,14 +140,13 @@ document.addEventListener('DOMContentLoaded', function () {
     recurPanel.querySelectorAll('select[data-day]').forEach(s => s.addEventListener('change', updateCount));
 
     // ── Booking count preview ───────────────────────────────────────────────
-    function updateCount() {
-        if (!recurToggle.checked || !startInput.value || !endInput.value) {
-            recurCount.style.display = 'none';
-            return;
-        }
+    // How many bookings the series makes (the server's (date, slot) pairs),
+    // or null when the inputs don't describe one yet.
+    function recurSeries() {
+        if (!startInput.value || !endInput.value) return null;
         const start = new Date(startInput.value + 'T00:00:00');
         const end   = new Date(endInput.value   + 'T00:00:00');
-        if (end < start) { recurCount.style.display = 'none'; return; }
+        if (end < start) return null;
 
         // Build selected (weekday → slot count) map — Both counts as 2
         const slotsByDay = {};
@@ -152,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!sel.value) return;
             slotsByDay[parseInt(sel.dataset.day)] = sel.value === 'Both' ? 2 : 1;
         });
-        if (!Object.keys(slotsByDay).length) { recurCount.style.display = 'none'; return; }
+        if (!Object.keys(slotsByDay).length) return null;
 
         let total = 0;
         let cur = new Date(start);
@@ -161,12 +163,37 @@ document.addEventListener('DOMContentLoaded', function () {
             if (slotsByDay[wday]) total += slotsByDay[wday];
             cur.setDate(cur.getDate() + 1);
         }
+        // Whole weeks spanned, for the summary line
+        return { total, weeks: Math.round((end - start) / (7 * 86400000)) };
+    }
 
-        // Count whole weeks spanned for the summary line
-        const weeks = Math.round((end - start) / (7 * 86400000));
+    function updateCount() {
+        disarmLargeSeries();   // the series changed — ask again
+        const series = recurToggle.checked ? recurSeries() : null;
+        if (!series) { recurCount.style.display = 'none'; return; }
+        const { total, weeks } = series;
         recurCount.textContent = `${total} booking${total !== 1 ? 's' : ''} across ${weeks} week${weeks !== 1 ? 's' : ''}`;
         recurCount.style.display = '';
     }
+
+    // ── Large recurring series ──────────────────────────────────────────────
+    // Each booking takes ~20ms server-side, so a long series can take many
+    // seconds. The first press of Book Recurring arms an inline confirm (a
+    // second modal can't dim this one), the second sends it; while it runs
+    // the modal can't be closed, so nobody abandons it half-way.
+    const LARGE_SERIES = 50;
+    const RECUR_BTN = '<i class="bi bi-calendar-plus me-1"></i>Book Recurring';
+    let largeArmed = false;
+    let recurBusy  = false;
+    function disarmLargeSeries() {
+        if (!largeArmed) return;
+        largeArmed = false;
+        resultDiv.style.display = 'none';
+        submitBtn.innerHTML = RECUR_BTN;
+    }
+    document.getElementById('bookingModal').addEventListener('hide.bs.modal', function (e) {
+        if (recurBusy) e.preventDefault();
+    });
 
     // ── Submit ──────────────────────────────────────────────────────────────
     submitBtn.addEventListener('click', function () {
@@ -234,9 +261,24 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             if (!daySlots.length) { showResult('danger', 'Please select at least one day.'); return; }
 
+            const total = recurSeries()?.total || 0;
+            const large = total >= LARGE_SERIES;
+            if (large && !largeArmed) {
+                largeArmed = true;
+                showResult('warning', `This makes ${total} bookings and can take up to a minute. ` +
+                                      `Press “Book ${total}” to go ahead.`);
+                submitBtn.innerHTML = `<i class="bi bi-calendar-plus me-1"></i>Book ${total}`;
+                return;
+            }
+            largeArmed = false;
+
             submitBtn.disabled = true;
-            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Requesting…';
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>' +
+                (total ? `Booking ${total}…` : 'Requesting…');
             recurCount.style.display = 'none';
+            recurBusy = true;
+            if (large) showResult('info', `Booking ${total} walks — this can take up to a minute. ` +
+                                          'Please keep this window open.');
 
             fetch(PAGE_URLS.recurringForDog, {
                 method: 'POST',
@@ -252,8 +294,10 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .then(r => r.json())
             .then(data => {
+                recurBusy = false;
+                resultDiv.style.display = 'none';
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Book Recurring';
+                submitBtn.innerHTML = RECUR_BTN;
                 if (data.success) {
                     const parts = [];
                     if (data.confirmed)  parts.push(`${data.confirmed} confirmed`);
@@ -267,9 +311,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             })
             .catch(() => {
+                recurBusy = false;
                 showResult('danger', 'Network error — please try again.');
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Book Recurring';
+                submitBtn.innerHTML = RECUR_BTN;
             });
         }
     });

@@ -11,7 +11,7 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | # | Priority | Effort | Status | Feature | Summary |
 |---|---|---|---|---|---|
 | 58 | P3 | M | 📋 | **QuickBooks Online export** | Send monthly invoices to QBO — CSV export first, API push only if needed. |
-| 67 | P3 | L | 🔲 | **Progress indicator for large recurring bookings** | Warn before submitting a very long series; show progress while it's created. |
+| 67 | P3 | L | 🔧 | **Progress indicator for large recurring bookings** | Warn before submitting a very long series; show progress while it's created. |
 | 69 | P3 | M | 🔲 | **Build pipeline hardening** | Tighten how the production image is built. |
 | 72 | P3 | S | 🔲 | **Handle rate-limited push re-registration** | Back off quietly when push re-subscription is throttled. |
 | 110 | P3 | S | 🔲 | **Python linter (ruff)** | A small, explicit set of bug-catching lint rules, checked in CI; tidy the existing findings first. |
