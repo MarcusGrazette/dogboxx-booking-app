@@ -9,7 +9,6 @@ Tests cover:
 - get_slot_availability_summary: both slots summarised
 """
 import datetime
-import pytest
 from werkzeug.security import generate_password_hash
 
 from app import db

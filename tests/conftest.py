@@ -25,7 +25,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app, db as _db
-from app.models import User, Client, Dog, DogOwner, Walker, ServiceType, Booking
+from app.models import User, Client, Dog, DogOwner, Walker, ServiceType
 
 
 @pytest.fixture(scope='session', autouse=True)

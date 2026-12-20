@@ -10,7 +10,6 @@ tests/test_booking_status_log.py. One feed-rendering assertion covers the
 'admin' bucket end-to-end (GET /admin/activity, `data-activity="admin"`).
 """
 import json
-import uuid
 
 import pytest
 from werkzeug.security import generate_password_hash

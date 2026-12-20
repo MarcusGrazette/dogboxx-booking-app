@@ -9,7 +9,6 @@ Covers:
 - /admin/newsletter/test returns JSON (so the compose page can stay loaded and
   the user's draft survives across a test send).
 """
-import json
 import pytest
 from werkzeug.security import generate_password_hash
 from sqlalchemy import text

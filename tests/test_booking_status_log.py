@@ -20,8 +20,7 @@ from sqlalchemy import text
 
 from app import db
 from app.models import (
-    User, Client, Dog, DogOwner, Walker, WalkerSchedule, WalkerUnavailability,
-    ServiceType, Booking, BookingStatusChange,
+    User, Client, Dog, DogOwner, Walker, WalkerSchedule, ServiceType, Booking, BookingStatusChange,
 )
 from app.utils.booking_status import (
     transition_booking, record_booking_created, bulk_transition,
@@ -700,7 +699,7 @@ class TestCancelButtonCarriesStatus:
         login(client, email)
         html = client.get('/').get_data(as_text=True)
         # One cancel button for this booking, carrying its status.
-        start = html.index(f'cancel-booking-btn text-danger"\n')
+        start = html.index('cancel-booking-btn text-danger"\n')
         button = html[start:html.index('</button>', start)]
         assert f'data-booking-id="{bid}"' in button
         assert f'data-booking-status="{status}"' in button

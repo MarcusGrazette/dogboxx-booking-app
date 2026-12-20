@@ -11,7 +11,6 @@ import datetime
 import json
 import pytest
 from werkzeug.security import generate_password_hash
-from flask import url_for
 from sqlalchemy import text
 
 from app import db
