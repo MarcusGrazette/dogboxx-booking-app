@@ -43,7 +43,9 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookie
     SESSION_COOKIE_SAMESITE = 'Lax'   # Prevent cross-site cookie sending
     REMEMBER_COOKIE_SAMESITE = 'Lax'  # Same for remember-me cookies
-    PERMANENT_SESSION_LIFETIME = timedelta(days=14)  # For remember me cookies
+    # Session cookie lifetime, kept sliding by _touch_session_daily (app/__init__.py).
+    # The remember-me cookie is separate: Flask-Login's default (365 days).
+    PERMANENT_SESSION_LIFETIME = timedelta(days=14)
     
     # Content Security Policy
     # script-src omits 'unsafe-inline' — a per-request nonce is appended in
