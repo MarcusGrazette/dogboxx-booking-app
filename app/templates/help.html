@@ -65,28 +65,17 @@
         margin-top: 1rem;
     }
 
-    /* ── Screenshot placeholder ──────────────────────────────────────── */
+    /* ── Screenshots ─────────────────────────────────────────────────── */
     .help-screenshot {
         width: 100%;
         border-radius: 0.75rem;
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.10);
         display: block;
+        height: auto;
+        max-width: 390px;
+        margin: 0 auto;
     }
 
-    .help-screenshot-placeholder {
-        width: 100%;
-        aspect-ratio: 16/10;
-        background: #f5f5f5;
-        border: 2px dashed #ddd;
-        border-radius: 0.75rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        color: #aaa;
-        font-size: 0.8rem;
-        gap: 0.4rem;
-    }
 
     /* ── Sticky TOC sidebar ──────────────────────────────────────────── */
     .help-toc {
@@ -168,28 +157,23 @@
                         <h2><i class="bi bi-calendar-plus-fill section-icon"></i>Booking a walk</h2>
                         <p>In the <strong>Make a booking</strong> section on your home screen.</p>
                         <ol class="mb-0">
-                            <li>Tap a date on the calendar — dates with existing bookings are highlighted.</li>
-                            <li>Choose <strong>Walk</strong> from the drop down</li>
-                            <li>Choose a time slot, either <strong>Morning</strong> or <strong>Afternoon</strong> or
-                                <strong>Both
-                                    walks</strong>.
-                            </li>
-                            <li>Tap <strong>Request walk</strong>. If we have availability, you'll see a confirmation
-                                message. Otherwise, you'll be waitlisted. If a slot becomes available, you'll get a
-                                notification in the app.</li>
+                            <li>Tap a date on the calendar.</li>
+                            <li>Choose <strong>Walk</strong> from the drop-down.</li>
+                            <li>Choose a time slot: <strong>Morning</strong>, <strong>Afternoon</strong> or
+                                <strong>Both walks</strong>.</li>
+                            <li>Tap <strong>Request walk</strong> (or <strong>Request both walks</strong>). If we have
+                                space, your walk is confirmed straight away. If the slot is full, you'll be waitlisted
+                                and we'll notify you in the app if a space opens up.</li>
                         </ol>
                         <div class="help-tip">
                             <i class="bi bi-info-circle me-1"></i>
-                            The availability hint below the slot drop down shows whether spaces are available.
+                            The hint under the time slot shows <strong>Available</strong>, <strong>Waitlist</strong>
+                            or <strong>Unavailable</strong> before you book.
                         </div>
                     </div>
                     <div class="col-12 col-md-6 order-2">
-                        {# Replace this div with: <img src="{{ url_for('static', filename='help/booking-walk.png') }}"
-                            alt="Booking a walk" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/booking-walk.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/booking-walk.webp') }}"
+                             alt="The Make a booking card with a date, Walk and Morning chosen, showing Available" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                 </div>
             </section>
@@ -198,27 +182,24 @@
             <section class="help-section" id="booking-a-drop-in">
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-2 order-md-1">
-                        {# Replace this div with: <img src="{{ url_for('static', filename='help/booking-dropin.png') }}"
-                            alt="Booking a drop-in" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/booking-dropin.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/booking-dropin.webp') }}"
+                             alt="The Make a booking card with Drop-in and Afternoon chosen" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                     <div class="col-12 col-md-6 order-1 order-md-2">
                         <h2><i class="bi bi-house-heart-fill section-icon"></i>Booking a drop-in</h2>
-                        <p>A drop-in is a 15 - 20 minute comfort break and a cuddle. The morning drop in will be around
-                            10:30 am and the afternoon drop in will be around 3:30pm. In the <strong>Make a
+                        <p>A drop-in is a 15–20 minute comfort break and a cuddle. The morning drop-in is around
+                            10:30am and the afternoon drop-in around 3:30pm. Book one in the <strong>Make a
                                 booking</strong> section on your home screen.</p>
                         <ol class="mb-0">
-                            <li>Choose <strong>Drop in</strong> from the drop down list</li>
-                            <li>Choose a slot (Morning or Afternoon).</li>
+                            <li>Choose <strong>Drop-in</strong> from the drop-down.</li>
+                            <li>Tap a date on the calendar.</li>
+                            <li>Choose a slot: <strong>Morning</strong> or <strong>Afternoon</strong>.</li>
                             <li>Tap <strong>Request drop-in</strong>.</li>
                         </ol>
                         <div class="help-tip">
                             <i class="bi bi-info-circle me-1"></i>
-                            Drop ins show as 'requested' until {{ owner_firstname }} confirms them. You'll see a notification when she
-                            does.
+                            Drop-ins show as <strong>requested</strong> until {{ owner_firstname }} confirms them.
+                            You'll get a notification when she does.
                         </div>
                     </div>
                 </div>
@@ -229,27 +210,27 @@
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-1">
                         <h2><i class="bi bi-arrow-repeat section-icon"></i>Recurring bookings</h2>
-                        <p>Book the same slot every week without repeating the process each time.</p>
+                        <p>Book the same slot regularly without repeating the process each time.</p>
                         <ol class="mb-0">
-                            <li>Enable the <strong>Repeat weekly</strong> toggle in the booking form.</li>
-                            <li>Tick the days of the week you want to repeat on.</li>
-                            <li>Set an end date (up to one year ahead).</li>
-                            <li>A preview shows how many bookings will be created.</li>
-                            <li>Tap <strong>Request recurring</strong> to submit.</li>
+                            <li>Tap the first date on the calendar and choose a time slot.</li>
+                            <li>Turn on the <strong>Recurring</strong> switch.</li>
+                            <li>Choose a <strong>Frequency</strong>: <strong>Weekly</strong> (the same day each week)
+                                or <strong>Daily (weekdays)</strong>.</li>
+                            <li>Set the <strong>Until</strong> date, up to one year ahead. Every date is listed
+                                underneath, with the total.</li>
+                            <li>Tap <strong>Request recurring walks</strong> (or <strong>drop-ins</strong>).</li>
                         </ol>
                         <div class="help-tip">
                             <i class="bi bi-info-circle me-1"></i>
-                            Dates that are already full will be waitlisted rather than skipped, so you keep your place
-                            in the queue.
+                            Dates that are already full are waitlisted rather than skipped, so you keep your place in
+                            the queue. Dates you've already booked, or when DogBoxx is closed, are skipped. For 50 or
+                            more bookings we'll ask you to confirm first. A long series can take up to a minute, so
+                            keep the page open.
                         </div>
                     </div>
                     <div class="col-12 col-md-6 order-2">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/recurring.png') }}"
-                            alt="Recurring bookings" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/recurring.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/recurring.webp') }}"
+                             alt="The Recurring switch on, with Weekly frequency, an Until date and the list of dates" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                 </div>
             </section>
@@ -260,24 +241,24 @@
                     <div class="col-12 col-md-6 order-1">
                         <h2><i class="bi bi-lightning-fill section-icon"></i>Same-day booking</h2>
                         <ul class="mb-0">
-                            <li>Same-day bookings are marked as <strong>requested</strong> and flagged to {{ owner_firstname }} for
-                                review.</li>
+                            <li>When you book for today, a pop-up checks first. Tap <strong>Request anyway</strong>
+                                to go ahead.</li>
+                            <li>Same-day bookings are marked as <strong>requested</strong> and flagged to
+                                {{ owner_firstname }} for review.</li>
                             <li>She plans the pickup schedule in advance, so it may not always be possible to accept a
                                 last-minute booking.</li>
                             <li>You'll get a notification if she confirms your booking request.</li>
                         </ul>
                         <div class="help-tip">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Thanks for bearing with us!
+                            <i class="bi bi-snow me-1"></i>
+                            Occasionally {{ owner_firstname }} reviews every booking for a slot herself. You'll see a
+                            similar <strong>Slot on hold</strong> pop-up, and the booking stays requested until she
+                            confirms it.
                         </div>
                     </div>
                     <div class="col-12 col-md-6 order-2">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/same-day.png') }}"
-                            alt="Same-day booking" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/same-day.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/same-day.webp') }}"
+                             alt="The Same-day booking pop-up with a Request anyway button" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                 </div>
             </section>
@@ -286,24 +267,22 @@
             <section class="help-section" id="managing-bookings">
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-2 order-md-1">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/bookings-list.png') }}"
-                            alt="Your bookings" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/bookings-list.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/bookings-list.webp') }}"
+                             alt="Upcoming bookings with Confirmed, Requested and Waitlisted labels, note pencils and cancel buttons" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                     <div class="col-12 col-md-6 order-1 order-md-2">
                         <h2><i class="bi bi-list-check section-icon"></i>Managing bookings</h2>
-                        <p>You'll see upcoming bookings on your home screen. The calendar on the home screen highlights
-                            dates with bookings. Green for confirmed and yellow for requested. Tap a date to filter the
-                            list.
-                        </p>
+                        <p>Your upcoming bookings are listed on your home screen. The calendar highlights dates with
+                            bookings: green for confirmed, yellow for requested or waitlisted. Tap a date to show just
+                            that day, including past dates if you want to look back.</p>
                         <ul class="mb-0">
                             <li><strong>Confirmed</strong> — your booking is confirmed.</li>
                             <li><strong>Requested</strong> — awaiting confirmation from DogBoxx.</li>
                             <li><strong>Waitlisted</strong> — the slot was full; you'll be moved up if a space opens.
                             </li>
+                            <li><strong>Walk notes</strong> — tap the <i class="bi bi-pencil-square"></i> pencil to
+                                leave a note for that walk, like "towel's on the radiator". Your walker sees it, and
+                                DogBoxx can read and edit it too. Notes on past walks are view-only.</li>
                         </ul>
                     </div>
                 </div>
@@ -314,17 +293,17 @@
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-1">
                         <h2><i class="bi bi-x-circle-fill section-icon"></i>Cancellations</h2>
-                        <p>Click the x to cancel any upcoming booking directly from the home screen. A pop up message
-                            will ask you to confirm cancellation. Confirmed bookings cancelled within 5 days are still
-                            charged. The pop up will remind you of the cancellation policy.</p>
+                        <p>Tap the <i class="bi bi-x-circle"></i> next to any upcoming booking on your home screen,
+                            then confirm in the pop-up.</p>
+                        <ul class="mb-0">
+                            <li>Confirmed bookings cancelled with less than 5 days' notice are still charged. The
+                                pop-up warns you when this applies.</li>
+                            <li>Requested and waitlisted bookings are never charged.</li>
+                        </ul>
                     </div>
                     <div class="col-12 col-md-6 order-2">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/cancel.png') }}"
-                            alt="Cancelling a booking" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/cancel.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/cancel.webp') }}"
+                             alt="The Cancel walk pop-up warning that a walk within 5 days will still be charged" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                 </div>
             </section>
@@ -333,12 +312,8 @@
             <section class="help-section" id="pausing-walks">
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-2 order-md-1">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/pause.png') }}"
-                            alt="Pausing walks" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/pause.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/pause.webp') }}"
+                             alt="Pause Walks preview listing the bookings that will be cancelled, two marked Charged" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                     <div class="col-12 col-md-6 order-1 order-md-2">
                         <h2><i class="bi bi-pause-circle-fill section-icon"></i>Pausing walks</h2>
@@ -346,9 +321,10 @@
                         </p>
                         <ol class="mb-0">
                             <li>Tap <strong>Pause Walks</strong> on your home screen.</li>
-                            <li>Set a start and end date.</li>
-                            <li>Tap on <strong>Preview affected bookings</strong> to see which walks and drop-ins will be cancelled.
-                            </li>
+                            <li>Set a start and end date, and choose <strong>Morning</strong>,
+                                <strong>Afternoon</strong> or <strong>Both</strong>.</li>
+                            <li>Tap <strong>Preview affected bookings</strong> to see which walks and drop-ins will be
+                                cancelled.</li>
                             <li>Tap <strong>Cancel all</strong>.</li>
                         </ol>
                         <div class="help-tip">
@@ -367,23 +343,23 @@
                         <h2><i class="bi bi-person-circle section-icon"></i>Your profile &amp; dogs</h2>
                         <p>Access your profile from the avatar menu in the top-right corner.</p>
                         <ul class="mb-0">
-                            <li><strong>Pickup instructions</strong> — per-dog notes for the walker (key safe code, gate
-                                info, etc.). Edit directly on the profile page.</li>
+                            <li><strong>Pickup notes</strong> — anything the walker needs when collecting your dog
+                                (key safe, gate, buzzer). Edit them on the profile page and tap
+                                <strong>Save</strong>. You can also add a reference photo, such as the key safe. Only you,
+                                DogBoxx and its walkers can see it.</li>
                             <li><strong>Health notes</strong> — allergies, medication, or anything the walker should
                                 know.</li>
                             <li><strong>Date of birth</strong> — used for age display and records.</li>
-                            <li><strong>Profile photo</strong> — tap your avatar to update it.</li>
-                            <li><strong>Home address</strong> — your pickup address. Contact DogBoxx to update this.
+                            <li><strong>Photos</strong> — tap your photo or your dog's photo to update it.</li>
+                            <li><strong>Newsletter</strong> — switch the monthly DogBoxx email newsletter on or off.
                             </li>
+                            <li><strong>Name and address</strong> — your name and pickup address are managed by
+                                DogBoxx. Contact us to change them.</li>
                         </ul>
                     </div>
                     <div class="col-12 col-md-6 order-2">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/profile.png') }}"
-                            alt="Your profile" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/profile.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/profile.webp') }}"
+                             alt="A dog's profile card with date of birth and health notes, above Pickup Notes" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                 </div>
             </section>
@@ -392,12 +368,8 @@
             <section class="help-section" id="monthly-summary">
                 <div class="row align-items-center g-4">
                     <div class="col-12 col-md-6 order-2 order-md-1">
-                        {# Replace with: <img src="{{ url_for('static', filename='help/monthly-summary.png') }}"
-                            alt="Monthly summary" class="help-screenshot"> #}
-                        <div class="help-screenshot-placeholder">
-                            <i class="bi bi-image" style="font-size:2rem;"></i>
-                            <span>help/monthly-summary.png</span>
-                        </div>
+                        <img src="{{ url_for('static', filename='help/monthly-summary.webp') }}"
+                             alt="Monthly Summary for December with walk and drop-in counts, discounts and the itemised breakdown" class="help-screenshot" width="390" height="600" loading="lazy">
                     </div>
                     <div class="col-12 col-md-6 order-1 order-md-2">
                         <h2><i class="bi bi-receipt section-icon"></i>Monthly summary</h2>
@@ -429,27 +401,32 @@
                 </p>
 
                 <h6 class="fw-semibold mt-3 mb-1">Caching — faster loading</h6>
-                <p class="mb-2">The app stores a small set of static files on your device (stylesheets, scripts, and
-                    images) using your browser's built-in cache. This is called an <em>app shell cache</em> and means
-                    pages load quickly even on a slow connection. <strong>No personal data is stored in this
-                        cache</strong> — only the
-                    code and design assets needed to display the app. The cache is updated automatically whenever the
-                    app is updated.</p>
+                <p class="mb-2">The app keeps two kinds of copies on your device so it loads quickly, even on a slow
+                    connection:</p>
+                <ul class="mb-2">
+                    <li><strong>Design files</strong> — the stylesheets, scripts and images that make up the app.
+                        These contain no personal data and update automatically when the app does.</li>
+                    <li><strong>Pages you've viewed</strong> — for example your bookings, so they still open on a
+                        weak signal. These stay on your device only, never reach anyone else, and are cleared when you
+                        log out. If you share a device, log out when you're done.</li>
+                </ul>
 
                 <h6 class="fw-semibold mt-3 mb-1">Cookies &amp; staying logged in</h6>
-                <p class="mb-2">DogBoxx uses two cookies — text files stored in your browser:</p>
+                <p class="mb-2">DogBoxx uses up to two cookies — small text files stored in your browser:</p>
                 <ul class="mb-2">
-                    <li><strong>Session cookie</strong> — keeps you logged in while you use the app. This is deleted
-                        when you log out or close your browser (unless you tick <em>Remember me</em> at login, in which
-                        case it persists for up to 30 days).</li>
-                    <li><strong>Security token (CSRF)</strong> — a hidden value included with every form submission to
-                        protect against cross-site request forgery attacks. It is never shared with third parties.</li>
+                    <li><strong>Session cookie</strong> — keeps you logged in. It lasts 14 days and renews while you
+                        keep using the app; logging out ends it straight away. Your session also holds a security
+                        token (CSRF) that protects your forms against cross-site request forgery.</li>
+                    <li><strong>Remember-me cookie</strong> — only if you tick <em>Remember me</em> when you log in.
+                        It keeps you logged in on that device for up to a year, or until you log out.</li>
                 </ul>
+                <p class="mb-2">If you allow notifications, we store your device's push address so we can send them.
+                    It's removed when you log out on that device.</p>
                 <p class="mb-0">We do not use advertising cookies or any tracking or analytics.</p>
 
                 <div class="help-tip mt-3">
                     <i class="bi bi-envelope me-1"></i>
-                    Questions about your data? Email us at <a href="mailto:hello@dogboxx.org"
+                    Questions about your data? Email us at <a href="mailto:lydia@dogboxx.org"
                         style="color:#E02FAC;">lydia@dogboxx.org</a>.
                 </div>
             </section>
@@ -457,7 +434,7 @@
             {# ─────────────────────────────── FOOTER ─ #}
             <div class="py-4 text-center text-muted small">
                 Questions? Email us at
-                <a href="mailto:hello@dogboxx.org" class="text-decoration-none"
+                <a href="mailto:lydia@dogboxx.org" class="text-decoration-none"
                     style="color:#E02FAC;">lydia@dogboxx.org</a>
             </div>
 
