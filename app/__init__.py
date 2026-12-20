@@ -401,7 +401,8 @@ def create_app(config_name=None):
         # Exception: secondary owners have shared access to another client's dog —
         # they don't need to onboard themselves.
         if current_user.role == 'client':
-            if request.endpoint not in ['client.onboard', 'client.account_pending', 'auth.logout', 'auth.change_password', 'static']:
+            if request.endpoint not in ['client.onboard', 'client.account_pending', 'client.help_page',
+                                        'client.privacy_page', 'auth.logout', 'auth.change_password', 'static']:
                 # Once a client clears this check, cache it in the session so we
                 # skip the Client/DogOwner queries on every subsequent request —
                 # this runs on every navigation for every client, forever.

@@ -1,0 +1,116 @@
+{% extends "layout.html" %}
+
+{% block title %}Privacy policy — DogBoxx{% endblock %}
+
+{% block head_extra %}
+<style>
+    .privacy-hero {
+        background: #1B1B1B;
+        color: #fff;
+        padding: 2rem 0 1.75rem;
+    }
+
+    .privacy-hero h1 {
+        font-size: clamp(1.6rem, 4vw, 2.4rem);
+        font-weight: 800;
+        color: #fff;
+        margin-bottom: 0.5rem;
+    }
+
+    .privacy-hero .lead {
+        color: #aaa;
+        font-size: 1rem;
+        margin-bottom: 0;
+    }
+
+    .privacy-body {
+        max-width: 720px;
+        text-align: left;
+    }
+
+    .privacy-body h2 {
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin: 2rem 0 0.5rem;
+    }
+
+    .privacy-body p,
+    .privacy-body li {
+        color: #444;
+        line-height: 1.7;
+    }
+
+    .privacy-body ul {
+        padding-left: 1.25rem;
+    }
+
+    .privacy-contact {
+        background: #fff8fe;
+        border-left: 3px solid #E02FAC;
+        border-radius: 0 0.4rem 0.4rem 0;
+        padding: 0.6rem 0.9rem;
+        font-size: 0.875rem;
+        color: #555;
+        margin-top: 2rem;
+    }
+</style>
+{% endblock %}
+
+{% block main_class %}{% endblock %}
+
+{% block main %}
+
+<div class="privacy-hero">
+    <div class="container">
+        <h1>Privacy policy</h1>
+        <p class="lead">How DogBoxx stores and protects your data.</p>
+    </div>
+</div>
+
+<div class="container py-4">
+    <div class="privacy-body mx-auto">
+        <h2>Your data is stored securely</h2>
+        <p class="mb-2">DogBoxx is hosted on <strong>Railway</strong>, on servers located in the
+            <strong>European Union</strong>. All data is encrypted in transit using HTTPS and encrypted at rest
+            using industry-standard encryption. We back up your data on
+            <strong>Cloudflare</strong>, also on EU-based servers.
+        </p>
+
+        <h2>Caching — faster loading</h2>
+        <p class="mb-2">The app keeps two kinds of copies on your device so it loads quickly, even on a slow
+            connection:</p>
+        <ul class="mb-2">
+            <li><strong>Design files</strong> — the stylesheets, scripts and images that make up the app.
+                These contain no personal data and update automatically when the app does.</li>
+            <li><strong>Pages you've viewed</strong> — for example your bookings, so they still open on a
+                weak signal. These stay on your device only, never reach anyone else, and are cleared when you
+                log out. If you share a device, log out when you're done.</li>
+        </ul>
+
+        <h2>Cookies &amp; staying logged in</h2>
+        <p class="mb-2">DogBoxx uses up to two cookies — small text files stored in your browser:</p>
+        <ul class="mb-2">
+            <li><strong>Session cookie</strong> — keeps you logged in. It lasts 14 days and renews while you
+                keep using the app; logging out ends it straight away. Your session also holds a security
+                token (CSRF) that protects your forms against cross-site request forgery.</li>
+            <li><strong>Remember-me cookie</strong> — only if you tick <em>Remember me</em> when you log in.
+                It keeps you logged in on that device for up to a year, or until you log out.</li>
+        </ul>
+        <p class="mb-2">If you allow notifications, we store your device's push address so we can send them.
+            It's removed when you log out on that device.</p>
+        <p class="mb-0">We do not use advertising cookies or any tracking or analytics.</p>
+
+        <div class="privacy-contact">
+            <i class="bi bi-envelope me-1"></i>
+            Questions about your data? Email us at <a href="mailto:lydia@dogboxx.org"
+                style="color:#E02FAC;">lydia@dogboxx.org</a>.
+        </div>
+
+        <p class="text-muted small mt-4 mb-0">
+            Looking for help using the app? See the <a href="{{ url_for('client.help_page') }}"
+                style="color:#E02FAC;">user guide</a>.
+        </p>
+    </div>
+</div>
+
+{% endblock %}
