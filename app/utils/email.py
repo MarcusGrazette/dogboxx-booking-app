@@ -202,6 +202,32 @@ def _send_personalised_batch(subject: str, body_html: str, recipients: list, *,
     return _send_batch_chunked(batch, label)
 
 
+_IMG_TAG_RE = re.compile(r'<img\b([^>]*)>', re.IGNORECASE)
+_IMG_ATTR_RE = re.compile(r'\s(src|alt)="([^"]*)"', re.IGNORECASE)
+_EMAIL_IMG_STYLE = ("display:block;max-width:100%;height:auto;border:0;"
+                    "outline:none;text-decoration:none;margin:16px auto;")
+
+
+def _email_safe_images(body_html: str) -> str:
+    """Rewrite each (already-sanitized) <img> for email clients: email apps
+    ignore stylesheets, so size it inline (max-width:100% keeps it inside the
+    column on phones) and give Outlook a pixel width — Outlook ignores CSS
+    widths and would otherwise show the image at its full stored size."""
+    from app.utils.newsletter_images import display_width
+
+    def _rewrite(m):
+        attrs = dict((k.lower(), v) for k, v in _IMG_ATTR_RE.findall(m.group(1)))
+        src = attrs.get('src')
+        if not src:
+            return ''
+        width = display_width(src)
+        width_attr = f' width="{width}"' if width else ''
+        return (f'<img src="{src}" alt="{attrs.get("alt", "")}"{width_attr} '
+                f'style="{_EMAIL_IMG_STYLE}">')
+
+    return _IMG_TAG_RE.sub(_rewrite, body_html)
+
+
 def send_newsletter_batch(subject: str, html_template: str, recipients: list) -> dict:
     """
     Send a personalised newsletter to a list of recipients via Resend batch API.
@@ -210,9 +236,11 @@ def send_newsletter_batch(subject: str, html_template: str, recipients: list) ->
         email, firstname, dog_name, unsubscribe_url
 
     Merge tags supported in html_template: {{firstname}}, {{dog_name}}
+    Images (app.utils.sanitize.sanitize_newsletter_html) are made email-safe.
 
     Returns {'sent': int, 'failed': int}
     """
+    html_template = _email_safe_images(html_template)
     return _send_personalised_batch(subject, html_template, recipients,
                                     label="Newsletter", footer=_UNSUBSCRIBE_FOOTER)
 

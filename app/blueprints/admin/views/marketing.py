@@ -8,7 +8,9 @@ from app.utils.decorators import admin_required
 from app.models import User, DogOwner, Broadcast
 from app import db
 from app.utils.notifications import create_notification
-from app.utils.sanitize import clean_rich_text_or_none, rich_text_to_plain
+from app.utils.sanitize import (clean_rich_text_or_none, clean_newsletter_or_none,
+                                 has_images, rich_text_to_plain)
+from app.utils import newsletter_images
 from app.utils.activity_log import record_admin_action
 from app.utils.dates import local_today
 
@@ -27,13 +29,22 @@ def newsletter():
     clients = User.query.filter_by(role='client', active=True, email_marketing=True).all()
 
     result = None  # {'sent': int, 'failed': int} after a send
+    draft_html = None  # sanitized body handed back to the editor when a send is refused
 
     if request.method == "POST":
         subject = request.form.get("subject", "").strip()
-        html_body = clean_rich_text_or_none(request.form.get("html_body", ""))
+        html_body = clean_newsletter_or_none(request.form.get("html_body", ""))
 
         if not subject or not html_body:
             flash("Subject and body are required.", "error")
+            draft_html = html_body
+        elif has_images(html_body) and newsletter_images.is_test_address():
+            # An email's image URLs are fixed once sent, and r2.dev is the
+            # bucket's rate-limited development address — never let a real
+            # newsletter depend on it. (The page blocks this too; this is the
+            # backstop.) Test sends stay allowed.
+            flash(IMAGES_ON_TEST_ADDRESS_MSG, "error")
+            draft_html = html_body
         else:
             # Batch-resolve each client's primary dog name in one query — there
             # is no Client.dogs shortcut, dogs are owned via the DogOwner join
@@ -85,7 +96,34 @@ def newsletter():
         "admin_newsletter.html",
         clients=clients,
         result=result,
+        draft_html=draft_html,
+        images_enabled=newsletter_images.is_configured(),
+        images_on_test_address=newsletter_images.is_test_address(),
+        images_message=IMAGES_ON_TEST_ADDRESS_MSG,
     )
+
+
+IMAGES_ON_TEST_ADDRESS_MSG = (
+    "This newsletter has images, and images are still on the test address. "
+    "Send a test to check it, or remove the images to send it now."
+)
+
+
+@admin_bp.route("/newsletter/images", methods=["POST"])
+@login_required
+@admin_required
+def newsletter_image_upload():
+    """Upload one image for the newsletter editor; returns its public URL."""
+    if not newsletter_images.is_configured():
+        return jsonify(success=False,
+                       message="Newsletter images aren't set up."), 503
+    try:
+        url = newsletter_images.upload_image(request.files.get("image"))
+    except ValueError as e:
+        return jsonify(success=False, message=str(e)), 400
+    except RuntimeError as e:
+        return jsonify(success=False, message=str(e)), 502
+    return jsonify(success=True, url=url)
 
 
 @admin_bp.route("/newsletter/test", methods=["POST"])
@@ -101,7 +139,7 @@ def newsletter_test():
     from flask import current_app
 
     subject = request.form.get("subject", "").strip()
-    html_body = clean_rich_text_or_none(request.form.get("html_body", ""))
+    html_body = clean_newsletter_or_none(request.form.get("html_body", ""))
 
     if not subject or not html_body:
         return jsonify(

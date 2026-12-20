@@ -65,6 +65,12 @@ def create_app(config_name=None):
     from config import config
     app.config.from_object(config[config_name])
 
+    # Newsletter images are served from their own public bucket; let the
+    # newsletter editor display them.
+    from app.utils.newsletter_images import csp_with_image_origin
+    if app.config.get('CSP'):
+        app.config['CSP'] = csp_with_image_origin(app.config['CSP'])
+
     # Sentry error monitoring — only initializes when SENTRY_DSN is set, so
     # dev/CI/test never send events. send_default_pii is left off deliberately:
     # this app holds real client names/addresses, and Sentry is a third party.
@@ -501,6 +507,10 @@ def create_app(config_name=None):
     # Custom error handler for rate limiting
     @app.errorhandler(413)
     def too_large(e):
+        from flask import jsonify
+        from app.utils.http import wants_json
+        if wants_json():
+            return jsonify(success=False, message="That file is too large — images must be under 10 MB."), 413
         return render_template('error.html',
                               error_code=413,
                               error_message="File too large.",

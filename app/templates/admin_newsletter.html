@@ -8,8 +8,9 @@
 <link href="https://unpkg.com/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"
       integrity="sha384-cPa8kzsYWhqpAfWOLWYIw3V0BhPi/m3lrd8tBTPxr2NrYCHRVZ7xy1cEoRGOM/03" crossorigin="anonymous">
 <style>
+  /* Grows with its content (images make a fixed height cramped). */
   #quill-editor {
-    height: 340px;
+    height: auto;
     font-size: 1rem;
     background: #fff;
     border-radius: 0 0 0.375rem 0.375rem;
@@ -23,6 +24,9 @@
     border-radius: 0 0 0.375rem 0.375rem;
   }
   .merge-tag { cursor: pointer; }
+  #quill-editor .ql-editor { min-height: 340px; }
+  /* Images fill the editor width, matching how they appear in the email. */
+  #quill-editor img { display: block; max-width: 100%; height: auto; margin: 0.75rem 0; }
 </style>
 {% endblock %}
 
@@ -71,6 +75,13 @@
           </div>
         </div>
         <div id="quill-editor"></div>
+
+        {% if images_enabled and images_on_test_address %}
+        <p class="small text-muted mt-2 mb-0" id="images-test-note">
+          <i class="bi bi-cone-striped me-1"></i>Images are on the test address: you can send a test,
+          but a newsletter with images can't go to clients until they move to the live address.
+        </p>
+        {% endif %}
 
         <div class="mt-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           {% if clients|length == 0 %}
@@ -179,26 +190,150 @@
     </div>
   </div>
 </div>
+
+{% if images_enabled %}
+{# ── Add image modal ── #}
+<div class="modal fade" id="imageModal" tabindex="-1" aria-labelledby="imageModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="imageModalLabel">
+          <i class="bi bi-image me-2" style="color:#E02FAC;"></i>Add image
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="image-file">Image</label>
+          <input type="file" class="form-control" id="image-file" accept="image/jpeg,image/png,image/gif">
+          <div class="form-text">JPG, PNG or GIF, up to 10 MB. Shown full width.</div>
+        </div>
+        <div class="mb-1">
+          <label class="form-label fw-semibold" for="image-alt">Description</label>
+          <input type="text" class="form-control" id="image-alt" maxlength="200"
+                 placeholder="e.g. Rex and Bella on Hackney Marshes">
+          <div class="form-text">Shown instead of the image when an email app hides pictures.</div>
+        </div>
+        <div class="text-danger small mt-2" id="image-error" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" id="image-insert-btn" class="btn btn-primary fw-semibold px-4">Insert</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script src="https://unpkg.com/quill@1.3.7/dist/quill.min.js"
         integrity="sha384-QUJ+ckWz1M+a7w0UfG1sEn4pPrbQwSxGm/1TIPyioqXBrwuT9l4f9gdHWLDLbVWI" crossorigin="anonymous"></script>
+<script type="application/json" id="newsletter-config">
+{
+  "draftHtml": {{ (draft_html or '') | tojson }},
+  "imagesEnabled": {{ images_enabled | tojson }},
+  "imagesOnTestAddress": {{ images_on_test_address | tojson }},
+  "imagesMessage": {{ images_message | tojson }},
+  "imageUploadUrl": {{ url_for('admin.newsletter_image_upload') | tojson }}
+}
+</script>
 <script nonce="{{ csp_nonce }}">
+  const cfg = JSON.parse(document.getElementById('newsletter-config').textContent);
+
+  const toolbar = [
+    [{ header: [1, 2, 3, false] }],
+    ['bold', 'italic', 'underline'],
+    [{ color: [] }],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    cfg.imagesEnabled ? ['link', 'image'] : ['link'],
+    ['clean'],
+  ];
   const quill = new Quill('#quill-editor', {
     theme: 'snow',
     placeholder: 'Write your newsletter here…',
     modules: {
-      toolbar: [
-        [{ header: [1, 2, 3, false] }],
-        ['bold', 'italic', 'underline'],
-        [{ color: [] }],
-        [{ list: 'ordered' }, { list: 'bullet' }],
-        ['link'],
-        ['clean'],
-      ]
+      // Our own image handler: Quill's default embeds the file as a base64
+      // data: URI, which email apps block (and Gmail clips past ~102 KB).
+      toolbar: { container: toolbar, handlers: { image: openImageModal } },
     }
   });
+
+  // A refused send re-renders the page — put the (sanitized) draft back.
+  if (cfg.draftHtml) {
+    quill.clipboard.dangerouslyPasteHTML(cfg.draftHtml);
+  }
+
+  function bodyHasImages() {
+    return !!quill.root.querySelector('img');
+  }
+
+  // ── Add image ────────────────────────────────────────────────────────────
+  let imageModal = null;
+  let imageInsertAt = 0;
+
+  function openImageModal() {
+    const range = quill.getSelection(true);
+    imageInsertAt = range ? range.index : quill.getLength();
+    document.getElementById('image-file').value = '';
+    document.getElementById('image-alt').value = '';
+    document.getElementById('image-error').textContent = '';
+    imageModal = imageModal || new bootstrap.Modal(document.getElementById('imageModal'));
+    imageModal.show();
+  }
+
+  function insertImage() {
+    const fileInput = document.getElementById('image-file');
+    const alt = document.getElementById('image-alt').value.trim();
+    const errorEl = document.getElementById('image-error');
+    const btn = document.getElementById('image-insert-btn');
+    const file = fileInput.files[0];
+    errorEl.textContent = '';
+    if (!file) { errorEl.textContent = 'Choose an image first.'; return; }
+    if (file.size > 10 * 1024 * 1024) { errorEl.textContent = 'That image is over 10 MB.'; return; }
+
+    const form = new FormData();
+    form.append('image', file);
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading…';
+
+    fetch(cfg.imageUploadUrl, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: form,
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return { success: false }; })
+          .then(function (d) { return { ok: r.ok, data: d }; });
+      })
+      .then(function (res) {
+        if (!res.ok || !res.data.success) {
+          errorEl.textContent = res.data.message || 'Upload failed — please try again.';
+          return;
+        }
+        quill.insertEmbed(imageInsertAt, 'image', res.data.url, 'user');
+        if (alt) quill.formatText(imageInsertAt, 1, 'alt', alt, 'user');
+        // Bootstrap hands focus back to the toolbar button when the modal
+        // closes; put the cursor after the image so typing carries on there.
+        const caret = imageInsertAt + 1;
+        document.getElementById('imageModal').addEventListener('hidden.bs.modal', function () {
+          quill.setSelection(caret, 0, 'user');
+        }, { once: true });
+        imageModal.hide();
+      })
+      .catch(function () { errorEl.textContent = 'Network error — please try again.'; })
+      .finally(function () {
+        btn.disabled = false;
+        btn.textContent = 'Insert';
+      });
+  }
+
+  if (cfg.imagesEnabled) {
+    document.getElementById('image-insert-btn').addEventListener('click', insertImage);
+  }
 
   document.getElementById('test-send-btn').addEventListener('click', function () { submitTest(); });
   document.getElementById('open-send-modal-btn').addEventListener('click', function () { openSendModal(); });
@@ -229,8 +364,12 @@
       document.getElementById('subject').reportValidity();
       return;
     }
-    if (quill.getText().trim().length === 0) {
+    if (quill.getText().trim().length === 0 && !bodyHasImages()) {
       showToast('Please write a message body before sending.', 'warning');
+      return;
+    }
+    if (cfg.imagesOnTestAddress && bodyHasImages()) {
+      showToast(cfg.imagesMessage, 'warning');
       return;
     }
     document.getElementById('modal-subject-preview').textContent = subject;
@@ -254,6 +393,9 @@
   }
   matchRecipientHeight();
   window.addEventListener('resize', matchRecipientHeight);
+  // The editor grows with its content; images change its height when they load.
+  quill.on('text-change', matchRecipientHeight);
+  quill.root.addEventListener('load', matchRecipientHeight, true);
 
   function setTestStatus(message, kind) {
     // kind: 'pending' | 'success' | 'error' | ''
@@ -274,7 +416,7 @@
       document.getElementById('subject').reportValidity();
       return;
     }
-    if (quill.getText().trim().length === 0) {
+    if (quill.getText().trim().length === 0 && !bodyHasImages()) {
       setTestStatus('Write a message body first.', 'error');
       return;
     }

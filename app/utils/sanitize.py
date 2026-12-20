@@ -50,7 +50,54 @@ def clean_rich_text_or_none(html):
     return cleaned
 
 
-_BLOCK_BOUNDARY_RE = _re.compile(r'</(p|div|h1|h2|h3|li|blockquote|pre)>|<br\s*/?>', _re.IGNORECASE)
+# ── Newsletter: the shared allowlist plus our own uploaded images ────────────
+# Only the newsletter editor offers images, so only this sanitizer allows
+# <img>: Daily Messages, broadcasts and (client-authored) pickup notes stay
+# image-free. An image survives only if its src is one this app uploaded to
+# NEWSLETTER_IMAGE_BASE_URL — no hotlinked or tracking images, no data: URIs.
+_NEWSLETTER_TAGS = RICH_TEXT_TAGS | {'img'}
+_NEWSLETTER_ATTRS = {**RICH_TEXT_ATTRS, 'img': {'src', 'alt'}}
+_IMG_WITHOUT_SRC_RE = _re.compile(r'<img(?![^>]*\ssrc=)[^>]*>', _re.IGNORECASE)
+
+
+def sanitize_newsletter_html(html, image_base=None):
+    """Like sanitize_rich_text, but keeps <img src alt> for images under
+    `image_base` (default: the configured NEWSLETTER_IMAGE_BASE_URL)."""
+    from app.utils.newsletter_images import image_base_url, is_our_image
+
+    base = image_base if image_base is not None else image_base_url()
+
+    def _keep_our_images(tag, attr, value):
+        if tag == 'img' and attr == 'src':
+            return value if is_our_image(value, base) else None
+        return value
+
+    cleaned = nh3.clean(
+        html or '',
+        tags=_NEWSLETTER_TAGS,
+        attributes=_NEWSLETTER_ATTRS,
+        attribute_filter=_keep_our_images,
+        filter_style_properties=_ALLOWED_CSS_PROPERTIES,
+        link_rel='noopener noreferrer',
+    )
+    # A rejected image loses its src; drop what's left of the tag.
+    return _IMG_WITHOUT_SRC_RE.sub('', cleaned)
+
+
+def clean_newsletter_or_none(html, image_base=None):
+    """sanitize_newsletter_html, collapsing an empty editor to None. An
+    image on its own counts as content."""
+    cleaned = sanitize_newsletter_html(html, image_base)
+    if not nh3.clean(cleaned, tags=set()).strip() and '<img' not in cleaned:
+        return None
+    return cleaned
+
+
+def has_images(html):
+    return '<img' in (html or '')
+
+
+_BLOCK_BOUNDARY_RE =_re.compile(r'</(p|div|h1|h2|h3|li|blockquote|pre)>|<br\s*/?>', _re.IGNORECASE)
 
 
 def rich_text_to_plain(html):
