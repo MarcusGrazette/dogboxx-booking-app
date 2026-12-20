@@ -186,7 +186,7 @@ class TestRecurringPartialFailure:
                            walker_user, service_type):
         _schedule(walker_user)
         login(client, client_user.email)
-        with patch('app.blueprints.client.views.bookings.create_booking', _fail_on_call(3)):
+        with patch('app.services.booking_service.create_booking', _fail_on_call(3)):
             resp = client.post('/recurring_booking', json={
                 'start_date': DAY.isoformat(), 'end_date': (DAY + timedelta(days=7)).isoformat(),
                 'slot': 'Morning', 'frequency': 'daily', 'dog_id': dog.id})
@@ -202,7 +202,7 @@ class TestRecurringPartialFailure:
                           walker_user, service_type):
         _schedule(walker_user)
         login(client, admin_user.email)
-        with patch('app.blueprints.admin.views.dogs.create_booking', _fail_on_call(3)):
+        with patch('app.services.booking_service.create_booking', _fail_on_call(3)):
             resp = client.post('/admin/recurring_for_dog', json={
                 'dog_id': dog.id, 'user_id': client_user.id,
                 'start_date': DAY.isoformat(), 'end_date': (DAY + timedelta(days=7)).isoformat(),

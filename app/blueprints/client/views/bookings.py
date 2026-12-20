@@ -27,7 +27,7 @@ from app.utils.invoicing import (
 from app.utils.dates import local_today
 from app.utils.pricing import SLOT_ORDER
 from app.utils.decorators import has_client_access
-from app.services.booking_service import create_booking, CapacityError
+from app.services.booking_service import create_booking, create_booking_series, CapacityError
 
 
 def _is_same_day(booking_date):
@@ -794,21 +794,13 @@ def recurring_booking():
         if is_drop_in and slot == 'Both':
             return jsonify(success=False, message="Drop-ins cannot use the 'Both' slot"), 400
 
-        confirmed = created = waitlisted = skipped = 0
-        made = []  # committed bookings, for the notifications after the loop
-
-        # One batch_id ties together every booking in this recurring series so
-        # the activity feed can cluster them (NOTIFICATIONS.md §9.2, D4).
-        batch_id = uuid.uuid4().hex
-
         slots_to_book = ['Morning', 'Afternoon'] if slot == 'Both' else [slot]
+        pairs = [(d, s) for d in target_dates for s in slots_to_book]
 
-        # Each iteration below takes a transaction-scoped advisory lock
-        # (capacity.py::acquire_booking_lock) — bounding total iterations here
-        # bounds request latency and query volume even with per-iteration
-        # commits releasing each lock quickly (see loop below).
-        total_ops = len(target_dates) * len(slots_to_book)
-        if total_ops > MAX_RECURRING_SERIES:
+        # Each booking takes a transaction-scoped advisory lock
+        # (capacity.py::acquire_booking_lock) — bounding the series bounds
+        # request latency and query volume.
+        if len(pairs) > MAX_RECURRING_SERIES:
             # Deliberately no raw number in the message: MAX_RECURRING_SERIES
             # is a backend implementation detail (weekday-count x slots), not
             # something a client thinks in terms of on a date picker. This
@@ -820,75 +812,22 @@ def recurring_booking():
                            message="That date range creates too many bookings for one "
                                    "request — please choose a shorter range."), 400
 
-        try:
-            for d in target_dates:
-                for s in slots_to_book:
-                    existing = Booking.query.filter(
-                        Booking.dog_id == dog.id,
-                        Booking.date   == d,
-                        Booking.slot   == s,
-                        Booking.status.in_(_ACTIVE_STATUSES),
-                    ).first()
-                    if existing:
-                        skipped += 1
-                        continue
+        result = create_booking_series(pairs, dog=dog, user_id=current_user.id,
+                                       service=default_service, actor_id=current_user.id)
 
-                    try:
-                        booking, auto_confirmed = create_booking(
-                            dog=dog, user_id=current_user.id, date=d, slot=s,
-                            service=default_service, actor_id=current_user.id, batch_id=batch_id,
-                            auto_confirm=not is_drop_in,
-                        )
-                    except CapacityError:
-                        db.session.rollback()
-                        skipped += 1
-                        continue
-                    except IntegrityError:
-                        # Concurrent-duplicate race on this specific date/slot (unique
-                        # index on active (dog_id, date, slot)) — someone else booked
-                        # it first. With per-booking commits this can no longer roll
-                        # back the whole series, so treat it like a capacity conflict:
-                        # skip this one slot and keep going.
-                        db.session.rollback()
-                        skipped += 1
-                        continue
-
-                    if booking.status == 'waitlisted':
-                        waitlisted += 1
-                    elif auto_confirmed:
-                        confirmed += 1
-                    else:
-                        created += 1
-
-                    # Commit per booking, not once at the end: the advisory lock
-                    # create_booking() takes is transaction-scoped, so holding one
-                    # open uncommitted transaction across the whole series would hold
-                    # every lock in it simultaneously for the series' duration,
-                    # blocking any other booking on those same (service, date, slot)
-                    # combos. Committing here releases each lock within milliseconds
-                    # instead. Read above, before this commit: a commit expires every
-                    # object in the session, so reading booking.status after it would
-                    # cost an extra re-fetch query for no benefit.
-                    db.session.commit()
-                    made.append(booking)
-        except Exception as e:
-            # An unexpected failure mid-series (a DB blip, a statement timeout).
-            # The bookings committed so far stay, so still send their
-            # notifications; the client sees them on their bookings page, and
-            # retrying the same range skips them and creates the rest.
-            db.session.rollback()
-            logging.exception(f"Recurring booking series failed part-way: {e}")
-            notify_created(made, actor=current_user, by_admin=False)
-            db.session.commit()
+        # Notify for whatever was saved, even after a part-way failure: the
+        # client sees those bookings on their page, and retrying the same range
+        # skips them and creates the rest.
+        notify_created(result.made, actor=current_user, by_admin=False)
+        db.session.commit()
+        if result.failed:
             return jsonify(success=False,
                            message="Some walks couldn't be booked — please try again."), 500
-
-        notify_created(made, actor=current_user, by_admin=False)
-        db.session.commit()
-        return jsonify(success=True, confirmed=confirmed, created=created, waitlisted=waitlisted, skipped=skipped)
+        return jsonify(success=True, confirmed=result.confirmed, created=result.requested,
+                       waitlisted=result.waitlisted, skipped=result.skipped)
 
     except IntegrityError:
-        # Per-slot duplicate races are now caught inside the loop above (each
+        # Per-slot duplicate races are caught inside create_booking_series (each
         # booking commits on its own) — this only catches an IntegrityError from
         # the final notification commit, which isn't expected but stays a
         # graceful 409 instead of a 500 if it ever happens (SECURITY_REVIEW.md #2).

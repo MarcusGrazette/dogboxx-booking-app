@@ -12,7 +12,7 @@ from app.models import User, Booking, Dog, DogOwner, ServiceType
 from app import db
 from app.utils.booking_notify import notify_cancelled, notify_created
 from app.utils.booking_status import bulk_transition
-from app.services.booking_service import create_booking, CapacityError
+from app.services.booking_service import create_booking, create_booking_series, CapacityError
 from app.capacity import MAX_RECURRING_SERIES, check_availability
 from app.utils.invoicing import is_late_cancellation, group_by_bill_cancellation
 from app.utils.dates import local_today
@@ -456,10 +456,9 @@ def recurring_for_dog():
         if not target_pairs:
             return jsonify(success=False, message="No valid dates in that range"), 400
 
-        # Each iteration below takes a transaction-scoped advisory lock
-        # (capacity.py::acquire_booking_lock) — bounding total iterations here
-        # bounds request latency and query volume even with per-iteration
-        # commits releasing each lock quickly (see loop below). Unlike the
+        # Each booking takes a transaction-scoped advisory lock
+        # (capacity.py::acquire_booking_lock) — bounding the series bounds
+        # request latency and query volume. Unlike the
         # client-facing /recurring_booking, this route has no date-range cap of
         # its own, so this is the only thing bounding series size here —
         # MAX_RECURRING_SERIES is shared with that route (app/capacity.py) since
@@ -474,83 +473,19 @@ def recurring_for_dog():
                            message=f"That range creates too many bookings at once "
                                    f"(max {MAX_RECURRING_SERIES}). Please book a shorter period."), 400
 
-        active_statuses = ('requested', 'confirmed', 'modified', 'waitlisted')
-        confirmed = requested = waitlisted = skipped = 0
-        # One batch_id ties together every booking in this recurring series so
-        # the activity feed can cluster them (NOTIFICATIONS.md §9.2, D4).
-        batch_id = uuid.uuid4().hex
-        made = []  # committed bookings, for the notifications after the loop
+        result = create_booking_series(target_pairs, dog=dog, user_id=user_id,
+                                       service=default_service, actor_id=current_user.id,
+                                       by_admin=True)
 
-        try:
-            for d, slot in target_pairs:
-                existing = Booking.query.filter(
-                    Booking.dog_id == dog_id,
-                    Booking.date == d,
-                    Booking.slot == slot,
-                    Booking.status.in_(active_statuses)
-                ).first()
-                if existing:
-                    skipped += 1
-                    continue
-
-                day_count = Booking.query.filter(
-                    Booking.dog_id == dog_id,
-                    Booking.date == d,
-                    Booking.status.in_(active_statuses)
-                ).count()
-                if day_count >= 2:
-                    skipped += 1
-                    continue
-
-                try:
-                    booking, auto_confirmed = create_booking(
-                        dog=dog, user_id=user_id, date=d, slot=slot,
-                        service=default_service, actor_id=current_user.id, batch_id=batch_id,
-                        admin_override=True, created_by_id=current_user.id,
-                    )
-                except CapacityError:
-                    db.session.rollback()
-                    skipped += 1
-                    continue
-                except IntegrityError:
-                    # Concurrent-duplicate race on this specific date/slot (unique
-                    # index on active (dog_id, date, slot)) — someone else booked it
-                    # first. With per-booking commits this can no longer roll back
-                    # the whole series, so treat it like a capacity conflict: skip
-                    # this one slot and keep going.
-                    db.session.rollback()
-                    skipped += 1
-                    continue
-
-                if booking.status == 'confirmed':
-                    confirmed += 1
-                elif booking.status == 'waitlisted':
-                    waitlisted += 1
-                else:
-                    requested += 1
-
-                # Commit per booking, not once at the end: the advisory lock
-                # create_booking() takes is transaction-scoped, so holding one open
-                # uncommitted transaction across the whole series would hold every
-                # lock in it simultaneously for the series' duration, blocking any
-                # other booking on those same (service, date, slot) combos.
-                # Committing here releases each lock within milliseconds instead.
-                db.session.commit()
-                made.append(booking)
-        except Exception as e:
-            # An unexpected failure mid-series: the bookings committed so far
-            # stay, so still send their notifications. Re-running the same range
-            # skips them and creates the rest.
-            db.session.rollback()
-            logging.exception(f"Admin recurring series failed part-way: {e}")
-            notify_created(made, actor=current_user, by_admin=True)
-            db.session.commit()
+        # Notify for whatever was saved, even after a part-way failure:
+        # re-running the same range skips those and creates the rest.
+        notify_created(result.made, actor=current_user, by_admin=True)
+        db.session.commit()
+        if result.failed:
             return jsonify(success=False,
                            message="Some bookings couldn't be made — please try again."), 500
-
-        notify_created(made, actor=current_user, by_admin=True)
-        db.session.commit()
-        return jsonify(success=True, confirmed=confirmed, requested=requested, waitlisted=waitlisted, skipped=skipped)
+        return jsonify(success=True, confirmed=result.confirmed, requested=result.requested,
+                       waitlisted=result.waitlisted, skipped=result.skipped)
 
     except Exception as e:
         db.session.rollback()
