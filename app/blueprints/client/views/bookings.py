@@ -49,7 +49,7 @@ def _resolve_dog(user_dogs, requested_id):
         try:
             requested_id = int(requested_id)
         except (TypeError, ValueError):
-            raise ValueError("Invalid dog selection.")
+            raise ValueError("Invalid dog selection.") from None
         dog = next((d for d in user_dogs if d.id == requested_id), None)
         if dog is None:
             raise ValueError("Dog not found on your account.")
@@ -355,7 +355,7 @@ def book_both():
     dog_name = dog.name
     has_pickup_notes = bool(dog and dog.pickup_instructions)
     booking_payload = []
-    for slot, status, b in final_created:
+    for slot, _status, b in final_created:
         booking_payload.append({
             'id':               b.id,
             'date_display':     booking_date.strftime('%a %-d %b'),

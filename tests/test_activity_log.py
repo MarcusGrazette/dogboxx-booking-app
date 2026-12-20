@@ -11,7 +11,6 @@ import datetime
 import uuid
 from decimal import Decimal
 
-import pytest
 from werkzeug.security import generate_password_hash
 
 from app import db

@@ -10,7 +10,7 @@ import pytest
 
 from app import db as _db
 from app.blueprints.media.routes import pickup_notes_dir
-from app.models import Client, Dog, DogOwner
+from app.models import Client, DogOwner
 from tests.conftest import login, make_user
 
 

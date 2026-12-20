@@ -495,9 +495,7 @@ def create_app(config_name=None):
     # Import models for Flask-Migrate
     with app.app_context():
         # Import all models so they're registered with SQLAlchemy
-        from app.models import (User, Client, Dog, DogOwner, Walker,
-                                WalkerSchedule, WalkerAdHocAvailability, ServiceType, Booking,
-                                BookingStatusChange, Notification, DailyMessage)
+        from app import models  # noqa: F401
 
     # Custom error handler for rate limiting
     @app.errorhandler(413)
@@ -527,7 +525,6 @@ def create_app(config_name=None):
 
     @app.errorhandler(404)
     def not_found(e):
-        from flask import url_for
         from flask_login import current_user
         home_url = _home_url_for(current_user)
         return render_template('error.html',
@@ -538,7 +535,6 @@ def create_app(config_name=None):
 
     @app.errorhandler(403)
     def forbidden(e):
-        from flask import url_for
         from flask_login import current_user
         home_url = _home_url_for(current_user)
         return render_template('error.html',

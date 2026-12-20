@@ -8,17 +8,15 @@ DoD assertions:
   4. Badge = to_status of the BSC row (not current booking status)
 """
 import datetime
-import json
 import uuid
 
-import pytest
 from werkzeug.security import generate_password_hash
 
 from app import db
 from app.models import (
-    ActivityLog, Booking, BookingStatusChange, Broadcast, Client, Closure,
+    Booking, BookingStatusChange, Broadcast, Client, Closure,
     DailyMessage, Dog, DogOwner, ServiceType, User, Walker,
-    WalkerAdHocAvailability, WalkerSchedule, WalkerUnavailability,
+    WalkerUnavailability,
 )
 from app.utils.booking_status import transition_booking, record_booking_created
 from app.utils.activity_log import record_admin_action
@@ -94,7 +92,7 @@ class TestFeedEventSources:
         """A BSC row from booking creation shows up in the feed."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_admin1@test.com', role='walker', is_admin=True)
+            _make_user('af_admin1@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_client1@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()
@@ -176,7 +174,7 @@ class TestFeedEventSources:
         """A WalkerUnavailability row for this month appears in the feed."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_admin3@test.com', role='walker', is_admin=True)
+            _make_user('af_admin3@test.com', role='walker', is_admin=True)
             walker_u, walker = _make_walker_user('af_walker3@test.com')
             unavail = WalkerUnavailability(
                 walker_id=walker.id, date=monday, slot='Morning',
@@ -236,7 +234,7 @@ class TestConfirmedWaitlistedWording:
         creation row -> 'Booked ... — auto-assigned to <walker>'."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_auto1_admin@test.com', role='walker', is_admin=True)
+            _make_user('af_auto1_admin@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_auto1_client@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()
@@ -317,7 +315,7 @@ class TestConfirmedWaitlistedWording:
         'Waitlisted' badge pill still conveys the outcome."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_wl1_admin@test.com', role='walker', is_admin=True)
+            _make_user('af_wl1_admin@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_wl1_client@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()
@@ -461,7 +459,7 @@ class TestFeedActorAttribution:
     def test_client_booking_has_client_actor(self, app, client):
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_attr_admin@test.com', role='walker', is_admin=True)
+            _make_user('af_attr_admin@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_attr_client@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()
@@ -594,7 +592,7 @@ class TestHideMyActivityToggle:
         distinguish 'my activity' from 'a covering admin's activity'."""
         monday = _next_weekday(0)
         with app.app_context():
-            viewing_admin = _make_user('hma_viewer@test.com', role='walker', is_admin=True)
+            _make_user('hma_viewer@test.com', role='walker', is_admin=True)
             covering_admin = _make_user('hma_cover@test.com', role='walker', is_admin=True)
             client_u = _make_user('hma_client2@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
@@ -706,7 +704,7 @@ class TestFeedClustering:
         a plain row — no cluster chrome."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_plain_admin@test.com', role='walker', is_admin=True)
+            _make_user('af_plain_admin@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_plain_client@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()
@@ -743,7 +741,7 @@ class TestFeedTimestampLocalisation:
         both the time AND the date must shift across the BST offset."""
         monday = _next_weekday(0)
         with app.app_context():
-            admin = _make_user('af_tz_admin@test.com', role='walker', is_admin=True)
+            _make_user('af_tz_admin@test.com', role='walker', is_admin=True)
             client_u = _make_user('af_tz_client@test.com', role='client')
             db.session.add(Client(user_id=client_u.id, onboarding_completed=True))
             st = _make_service()

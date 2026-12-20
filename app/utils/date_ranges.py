@@ -18,7 +18,7 @@ def parse_range(source, *, max_days):
         start = datetime.strptime(start_str, '%Y-%m-%d').date()
         end = datetime.strptime(end_str, '%Y-%m-%d').date()
     except ValueError:
-        raise ValueError("Invalid date")
+        raise ValueError("Invalid date") from None
 
     if end < start:
         raise ValueError("End date is before start date")

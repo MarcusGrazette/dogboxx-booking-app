@@ -360,7 +360,7 @@ def main():
             seed_bookings(bookings_data, users, dogs, walkers)
             db.session.commit()
             
-            print(f"\nSeeding completed successfully!")
+            print("\nSeeding completed successfully!")
             print(f"Created: {len(users)} users, {len(clients)} clients, {len(dogs)} dogs, {len(walkers)} walkers")
             
         except Exception as e:

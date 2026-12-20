@@ -8,4 +8,4 @@ from flask import Blueprint
 
 walker_bp = Blueprint('walker', __name__, url_prefix='/walker')
 
-from app.blueprints.walker import routes
+from app.blueprints.walker import routes  # noqa: E402, F401 — registers the routes

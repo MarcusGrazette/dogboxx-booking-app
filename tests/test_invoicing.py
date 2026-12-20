@@ -30,7 +30,7 @@ from sqlalchemy import event, text
 
 from app import db
 from app.models import (
-    User, Client, Dog, DogOwner, Walker, ServiceType,
+    User, Client, Dog, DogOwner, ServiceType,
     Booking, PricingConfig,
 )
 from app.utils.invoicing import invoice_for_client as _invoice_for_client, invoices_for_clients

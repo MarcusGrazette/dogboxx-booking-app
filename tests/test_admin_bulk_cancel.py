@@ -17,7 +17,7 @@ import json
 from werkzeug.security import generate_password_hash
 
 from app import db
-from app.models import Booking, BookingStatusChange, Walker, WalkerSchedule, Notification, ServiceType
+from app.models import Booking, BookingStatusChange, Walker, Notification, ServiceType
 from app.utils.dates import local_today
 
 

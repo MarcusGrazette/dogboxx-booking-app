@@ -230,8 +230,8 @@ def process_dog_photo(file_storage, subfolder=None):
         img = Image.open(file_storage, formats=PIL_FORMATS)
         img.verify()
         file_storage.seek(0)
-    except Exception:
-        raise ValueError("Invalid image file")
+    except Exception as err:
+        raise ValueError("Invalid image file") from err
 
     # 2. Check allowed extensions
     file_extension = Path(secure_filename(file_storage.filename)).suffix.lower()
@@ -294,8 +294,8 @@ def process_cropped_photo(file_storage, subfolder='dogs'):
         img = Image.open(file_storage, formats=PIL_FORMATS)
         img.verify()
         file_storage.seek(0)
-    except Exception:
-        raise ValueError("Invalid image file")
+    except Exception as err:
+        raise ValueError("Invalid image file") from err
 
     # Re-open (verify() closes the file)
     img = Image.open(file_storage, formats=PIL_FORMATS)
