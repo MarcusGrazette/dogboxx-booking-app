@@ -225,6 +225,16 @@
             return dates;
         }
 
+        // How many bookings the series will request — the same count the
+        // preview shows and the server's (date, slot) pairs.
+        function recurTotal(dates) {
+            return slotSelect.value === 'Both' ? dates.length * 2 : dates.length;
+        }
+        function recurUnit(total) {
+            const unit = getServiceType() === 'drop-in' ? 'drop-in' : 'walk';
+            return unit + (total !== 1 ? 's' : '');
+        }
+
         function renderRecurPreview() {
             if (!recurringToggle.checked) {
                 recurPreview.innerHTML = '';
@@ -239,9 +249,30 @@
             const chips = dates.map(d =>
                 `<span class="recurring-chip">${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${isBoth ? ' ×2' : ''}</span>`
             ).join('');
-            const total = isBoth ? dates.length * 2 : dates.length;
-            const unit = getServiceType() === 'drop-in' ? 'drop-in' : 'walk';
-            recurPreview.innerHTML = chips + `<div class="text-muted small mt-1">${total} ${unit}${total !== 1 ? 's' : ''} total</div>`;
+            const total = recurTotal(dates);
+            recurPreview.innerHTML = chips + `<div class="text-muted small mt-1">${total} ${recurUnit(total)} total</div>`;
+        }
+
+        // ─── Large recurring series ──────────────────────────────
+        // Each booking takes ~20ms server-side, so a long series (the default
+        // range is a year) can take many seconds: ask once before sending it,
+        // then say what's happening while it runs.
+        const LARGE_SERIES = 50;
+        // Absent from an older cached page — then there's simply no note.
+        const recurBusyNote = document.getElementById('recurring-busy-note');
+        const showBusyNote = (on) => { if (recurBusyNote) recurBusyNote.hidden = !on; };
+        function confirmLargeSeries(total, dates) {
+            const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+            const what = `${total} ${recurUnit(total)}`;
+            return new Promise((resolve) => {
+                showConfirm(
+                    `That's ${what} from ${fmt(dates[0])} to ${fmt(dates[dates.length - 1])}. ` +
+                    'Booking them can take up to a minute — please keep this page open.',
+                    () => resolve(true),
+                    { title: `Request ${what}?`, confirmLabel: `Request ${what}`,
+                      danger: false, icon: 'bi-calendar-check', onCancel: () => resolve(false) },
+                );
+            });
         }
 
         // ─── Same-day confirmation ───────────────────────────────
@@ -313,8 +344,20 @@
                 if (!slotSelect.value) { showToast('Please choose a slot.', 'warning'); return; }
 
                 const recurLabel = serviceType === 'drop-in' ? 'Request recurring drop-ins' : 'Request recurring walks';
+                const dates = generateRecurDates(selectedDate, recurEnd.value, recurFreq.value);
+                const total = recurTotal(dates);
+                const large = total >= LARGE_SERIES;
+                if (large && !(await confirmLargeSeries(total, dates))) return;
+
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Requesting…';
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>' +
+                    (total ? `Requesting ${total} ${recurUnit(total)}…` : 'Requesting…');
+                showBusyNote(large);
+                const resetRecurBtn = () => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = recurLabel;
+                    showBusyNote(false);
+                };
 
                 fetch(PAGE_CONFIG.recurringBookingUrl, {
                     method: 'POST',
@@ -340,15 +383,13 @@
                             window.location.reload();
                         } else {
                             showToast(data.message || 'Something went wrong.', 'danger');
-                            submitBtn.disabled = false;
-                            submitBtn.textContent = recurLabel;
+                            resetRecurBtn();
                         }
                     })
                     .catch((err) => {
                         console.error('recurring booking error:', err);
                         showToast('Network error — please try again.', 'danger');
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = recurLabel;
+                        resetRecurBtn();
                     });
 
             } else if (bookingType === 'single-dropin') {
