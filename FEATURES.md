@@ -13,7 +13,6 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 58 | P3 | M | 📋 | **QuickBooks Online export** | Send monthly invoices to QBO — CSV export first, API push only if needed. |
 | 69 | P3 | M | 🔲 | **Build pipeline hardening** | Tighten how the production image is built. |
 | 72 | P3 | S | 🔲 | **Handle rate-limited push re-registration** | Back off quietly when push re-subscription is throttled. |
-| 110 | P3 | S | 🔲 | **Python linter (ruff)** | A small, explicit set of bug-catching lint rules, checked in CI; tidy the existing findings first. |
 | 82 | P3 | L | 📋 | **One typed invoice calculator** | Every billing page reads its numbers from one calculation instead of re-deriving them. |
 | 24 | P3 | L | 🔲 | **Dental cleans service type** | Admin-managed time slots that clients book into. |
 | 103 | P4 | M | 🔲 | **Images in newsletters** | The admin can add images to a newsletter from its rich-text editor. |
