@@ -11,7 +11,6 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | # | Priority | Effort | Status | Feature | Summary |
 |---|---|---|---|---|---|
 | 58 | P3 | M | 📋 | **QuickBooks Online export** | Send monthly invoices to QBO — CSV export first, API push only if needed. |
-| 67 | P3 | L | 🔧 | **Progress indicator for large recurring bookings** | Warn before submitting a very long series; show progress while it's created. |
 | 69 | P3 | M | 🔲 | **Build pipeline hardening** | Tighten how the production image is built. |
 | 72 | P3 | S | 🔲 | **Handle rate-limited push re-registration** | Back off quietly when push re-subscription is throttled. |
 | 110 | P3 | S | 🔲 | **Python linter (ruff)** | A small, explicit set of bug-catching lint rules, checked in CI; tidy the existing findings first. |
@@ -32,6 +31,7 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 2 | Recurring bookings (client) | Date range + frequency, expanded server-side; skips weekends and duplicates. |
 | 5 | Duplicate-booking prevention | One booking per dog per slot per day, enforced by a database index. |
 | 8 | "Book both walks" | Book morning and afternoon in one action. |
+| 67 | Long recurring bookings | A series of 50+ bookings asks once before it's sent and shows the count while it's created; client and admin recurring bookings share one booking loop. |
 | 75 | Closures wait for in-flight bookings | A booking made at the same moment as a closure is either cancelled by it or refused — never left confirmed on a closed day. Walker-availability changes left as they are (rare overlap at this scale). |
 | 29 | Drop-in service | Morning/afternoon drop-in visits with their own board, walker flag and pricing. |
 | 78 | Booking lifecycle guards | Stale, repeated or simultaneous actions can't reopen or re-cancel a booking; never-confirmed cancellations aren't billed or warned about. |
