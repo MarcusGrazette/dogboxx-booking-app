@@ -56,20 +56,23 @@ def clean_rich_text_or_none(html):
 # image-free. An image survives only if its src is one this app uploaded to
 # NEWSLETTER_IMAGE_BASE_URL — no hotlinked or tracking images, no data: URIs.
 _NEWSLETTER_TAGS = RICH_TEXT_TAGS | {'img'}
-_NEWSLETTER_ATTRS = {**RICH_TEXT_ATTRS, 'img': {'src', 'alt'}}
+_NEWSLETTER_ATTRS = {**RICH_TEXT_ATTRS, 'img': {'src', 'alt', 'width'}}
 _IMG_WITHOUT_SRC_RE = _re.compile(r'<img(?![^>]*\ssrc=)[^>]*>', _re.IGNORECASE)
 
 
 def sanitize_newsletter_html(html, image_base=None):
-    """Like sanitize_rich_text, but keeps <img src alt> for images under
-    `image_base` (default: the configured NEWSLETTER_IMAGE_BASE_URL)."""
-    from app.utils.newsletter_images import image_base_url, is_our_image
+    """Like sanitize_rich_text, but keeps <img src alt width> for images
+    under `image_base` (default: the configured NEWSLETTER_IMAGE_BASE_URL).
+    `width` survives only as one of the editor's Small / Medium / Full sizes."""
+    from app.utils.newsletter_images import image_base_url, is_allowed_width, is_our_image
 
     base = image_base if image_base is not None else image_base_url()
 
     def _keep_our_images(tag, attr, value):
         if tag == 'img' and attr == 'src':
             return value if is_our_image(value, base) else None
+        if tag == 'img' and attr == 'width':
+            return value if is_allowed_width(value) else None
         return value
 
     cleaned = nh3.clean(

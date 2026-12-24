@@ -100,6 +100,7 @@ def newsletter():
         images_enabled=newsletter_images.is_configured(),
         images_on_test_address=newsletter_images.is_test_address(),
         images_message=IMAGES_ON_TEST_ADDRESS_MSG,
+        image_widths=newsletter_images.DISPLAY_WIDTHS,
     )
 
 

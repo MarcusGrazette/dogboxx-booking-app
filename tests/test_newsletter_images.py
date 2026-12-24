@@ -222,6 +222,21 @@ class TestNewsletterSanitizer:
         assert clean_newsletter_or_none(f'<p><br></p><img src="{self.ours}">', TEST_BASE)
         assert clean_newsletter_or_none('<p><br></p>', TEST_BASE) is None
 
+    @pytest.mark.parametrize('width', ['165', '247', '494'])
+    def test_keeps_small_medium_full_widths(self, width):
+        out = sanitize_newsletter_html(f'<img src="{self.ours}" alt="" width="{width}">', TEST_BASE)
+        assert f'width="{width}"' in out
+
+    @pytest.mark.parametrize('width', ['9999', '100%', '200', '-1', '165px', ''])
+    def test_strips_any_other_width(self, width):
+        out = sanitize_newsletter_html(f'<img src="{self.ours}" alt="" width="{width}">', TEST_BASE)
+        assert '<img' in out and 'width=' not in out
+
+    def test_height_and_style_never_survive(self):
+        out = sanitize_newsletter_html(
+            f'<img src="{self.ours}" height="9000" style="width:2000px">', TEST_BASE)
+        assert 'height=' not in out and 'style=' not in out
+
     def test_shared_sanitizer_still_strips_images(self):
         # Daily Messages, broadcasts and client pickup notes stay image-free.
         assert '<img' not in sanitize_rich_text(f'<img src="{self.ours}">')
@@ -233,8 +248,22 @@ class TestEmailSafeImages:
     def test_inline_sizing_and_outlook_width_capped_to_column(self):
         out = _email_safe_images(f'<p><img src="{TEST_BASE}/{KEY}" alt="Rex"></p>')
         assert 'width="494"' in out  # 800px stored, capped at the 494px column
-        assert 'max-width:100%' in out and 'height:auto' in out
+        assert 'width:100%' in out and 'max-width:494px' in out and 'height:auto' in out
         assert 'alt="Rex"' in out
+
+    @pytest.mark.parametrize('chosen', ['165', '247'])
+    def test_small_and_medium_use_the_chosen_width(self, chosen):
+        out = _email_safe_images(f'<img src="{TEST_BASE}/{KEY}" alt="" width="{chosen}">')
+        assert f'width="{chosen}"' in out and f'max-width:{chosen}px' in out
+
+    def test_an_unexpected_width_falls_back_to_full(self):
+        # Belt and braces: the sanitizer already drops it.
+        out = _email_safe_images(f'<img src="{TEST_BASE}/{KEY}" alt="" width="9999">')
+        assert 'width="494"' in out
+
+    def test_chosen_size_never_stretches_a_small_file(self):
+        out = _email_safe_images(f'<img src="{TEST_BASE}/{"c" * 32}-120x80.jpg" alt="" width="247">')
+        assert 'width="120"' in out
 
     def test_narrow_image_keeps_its_own_width(self):
         out = _email_safe_images(f'<img src="{TEST_BASE}/{"b" * 32}-300x200.png" alt="">')
@@ -296,8 +325,9 @@ class TestSendGuard:
     def test_images_send_once_on_live_address(
             self, monkeypatch, captured, subscriber, logged_in_admin):
         _env(monkeypatch, LIVE_BASE)
-        self._send(logged_in_admin, f'<img src="{LIVE_BASE}/{KEY}" alt="Rex">')
+        self._send(logged_in_admin, f'<img src="{LIVE_BASE}/{KEY}" alt="Rex" width="247">')
         assert len(captured) == 1 and KEY in captured[0]
+        assert 'width="247"' in captured[0]  # the chosen size reaches the send
 
     def test_test_send_allowed_on_test_address(self, monkeypatch, captured, logged_in_admin):
         _env(monkeypatch, TEST_BASE)
@@ -308,10 +338,14 @@ class TestSendGuard:
 
     def test_page_shows_image_button_only_when_configured(self, monkeypatch, logged_in_admin):
         monkeypatch.delenv('NEWSLETTER_IMAGE_BASE_URL', raising=False)
-        assert 'id="imageModal"' not in logged_in_admin.get('/admin/newsletter').get_data(as_text=True)
+        html = logged_in_admin.get('/admin/newsletter').get_data(as_text=True)
+        assert 'id="imageModal"' not in html and 'cropperjs' not in html
         _env(monkeypatch)
         html = logged_in_admin.get('/admin/newsletter').get_data(as_text=True)
         assert 'id="imageModal"' in html and 'id="images-test-note"' in html
+        assert 'cropperjs@1.6.2' in html  # crop tool loaded only when images are on
+        # The page offers exactly the widths the sanitizer accepts.
+        assert '"imageWidths": {"full": 494, "medium": 247, "small": 165}' in html
         _env(monkeypatch, LIVE_BASE)
         assert 'id="images-test-note"' not in logged_in_admin.get('/admin/newsletter').get_data(as_text=True)
 

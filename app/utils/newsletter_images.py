@@ -36,6 +36,12 @@ MAX_WIDTH = 1200
 MAX_HEIGHT = 2400
 # The email shell's content column (560 table − 2×32 padding − 2×1 border).
 EMAIL_CONTENT_WIDTH = 494
+# The editor's Small / Medium / Full choice, stored as the <img width>. Only
+# these values survive the sanitizer, so an image can never be sized past the
+# column. The file itself stays up to MAX_WIDTH, so a Small image is still
+# sharp on a 2x phone screen.
+DISPLAY_WIDTHS = {'small': 165, 'medium': 247, 'full': EMAIL_CONTENT_WIDTH}
+_ALLOWED_WIDTH_VALUES = {str(w) for w in DISPLAY_WIDTHS.values()}
 
 _TEST_HOST_SUFFIX = '.r2.dev'
 # Keys look like "<uuid32>-<w>x<h>.<ext>"; the size lets the email give
@@ -178,10 +184,18 @@ def is_our_image(src, base=None):
     return bool(_KEY_RE.match(src[len(base) + 1:]))
 
 
-def display_width(src):
-    """Width to give Outlook for one of our images: its stored width,
-    capped at the email's content column. None if unknown."""
+def is_allowed_width(value):
+    """True for one of the editor's Small / Medium / Full widths."""
+    return value in _ALLOWED_WIDTH_VALUES
+
+
+def display_width(src, chosen=None):
+    """Width to show one of our images at in the email: the size picked in
+    the editor (`chosen`, a validated <img width>), else its stored width —
+    never wider than the file itself or the content column. None if unknown."""
     m = _KEY_RE.match(src.rsplit('/', 1)[-1])
     if not m:
         return None
-    return min(int(m.group(1)), EMAIL_CONTENT_WIDTH)
+    stored = int(m.group(1))
+    target = int(chosen) if chosen and is_allowed_width(chosen) else EMAIL_CONTENT_WIDTH
+    return min(stored, target, EMAIL_CONTENT_WIDTH)

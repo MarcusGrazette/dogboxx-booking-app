@@ -203,16 +203,17 @@ def _send_personalised_batch(subject: str, body_html: str, recipients: list, *,
 
 
 _IMG_TAG_RE = re.compile(r'<img\b([^>]*)>', re.IGNORECASE)
-_IMG_ATTR_RE = re.compile(r'\s(src|alt)="([^"]*)"', re.IGNORECASE)
-_EMAIL_IMG_STYLE = ("display:block;max-width:100%;height:auto;border:0;"
+_IMG_ATTR_RE = re.compile(r'\s(src|alt|width)="([^"]*)"', re.IGNORECASE)
+_EMAIL_IMG_STYLE = ("display:block;width:100%;height:auto;border:0;"
                     "outline:none;text-decoration:none;margin:16px auto;")
 
 
 def _email_safe_images(body_html: str) -> str:
     """Rewrite each (already-sanitized) <img> for email clients: email apps
-    ignore stylesheets, so size it inline (max-width:100% keeps it inside the
-    column on phones) and give Outlook a pixel width — Outlook ignores CSS
-    widths and would otherwise show the image at its full stored size."""
+    ignore stylesheets, so size it inline — width:100% up to a max-width of
+    its display width keeps it inside the column on phones and centred at its
+    Small / Medium / Full size elsewhere — and give Outlook a pixel width, since
+    Outlook ignores CSS widths and would otherwise show the full stored size."""
     from app.utils.newsletter_images import display_width
 
     def _rewrite(m):
@@ -220,10 +221,11 @@ def _email_safe_images(body_html: str) -> str:
         src = attrs.get('src')
         if not src:
             return ''
-        width = display_width(src)
+        width = display_width(src, attrs.get('width'))
         width_attr = f' width="{width}"' if width else ''
+        max_width = f'max-width:{width}px;' if width else 'max-width:100%;'
         return (f'<img src="{src}" alt="{attrs.get("alt", "")}"{width_attr} '
-                f'style="{_EMAIL_IMG_STYLE}">')
+                f'style="{_EMAIL_IMG_STYLE}{max_width}">')
 
     return _IMG_TAG_RE.sub(_rewrite, body_html)
 
