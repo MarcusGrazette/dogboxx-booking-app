@@ -176,7 +176,7 @@ class TestNotificationCap:
             ]
             # The most recent ones should be present; the earliest pruned
             assert f'msg {NOTIF_DB_CAP + 2}' in titles
-            assert f'msg 0' not in titles
+            assert 'msg 0' not in titles
 
 
 # ---------------------------------------------------------------------------
@@ -523,7 +523,6 @@ class TestBookingNotifications:
     def _setup_booking_env(self, app, client_email, admin_email, walker_email):
         """Create a minimal valid booking environment and return ids."""
         from app.models import WalkerSchedule
-        import datetime
 
         with app.app_context():
             # Admin (also a walker so they can be logged in)

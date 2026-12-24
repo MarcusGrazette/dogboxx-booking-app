@@ -251,7 +251,7 @@ class TestCheckAvailabilityDropIn:
     def test_full_drop_in_slot_returns_waitlist(self, app):
         with app.app_context():
             st = make_drop_in_service(capacity=1)
-            w = make_drop_in_walker('di_full@test.com', day_of_week=MONDAY.weekday(), slot='Morning')
+            make_drop_in_walker('di_full@test.com', day_of_week=MONDAY.weekday(), slot='Morning')
             client_u, dog = make_client_with_dog('client_full@test.com')
             db.session.add(Booking(
                 user_id=client_u.id, dog_id=dog.id,

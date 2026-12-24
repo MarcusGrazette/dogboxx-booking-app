@@ -15,6 +15,11 @@ def help_page():
     return render_template('help.html')
 
 
+@client_bp.route("/privacy")
+def privacy_page():
+    return render_template('privacy.html')
+
+
 @client_bp.route("/get-started")
 def get_started():
     return render_template('get_started.html')

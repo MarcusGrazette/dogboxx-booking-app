@@ -127,7 +127,7 @@ class TestAdminEditClientEmail:
         refused as a friendly form error, not propagate as 500."""
         with app.app_context():
             admin = _make_admin()
-            other = _make_client('taken@test.com')
+            _make_client('taken@test.com')
             target = _make_client('original@test.com')
             target_id = target.id
             admin_email = admin.email

@@ -65,6 +65,12 @@ def create_app(config_name=None):
     from config import config
     app.config.from_object(config[config_name])
 
+    # Newsletter images are served from their own public bucket; let the
+    # newsletter editor display them.
+    from app.utils.newsletter_images import csp_with_image_origin
+    if app.config.get('CSP'):
+        app.config['CSP'] = csp_with_image_origin(app.config['CSP'])
+
     # Sentry error monitoring — only initializes when SENTRY_DSN is set, so
     # dev/CI/test never send events. send_default_pii is left off deliberately:
     # this app holds real client names/addresses, and Sentry is a third party.
@@ -401,7 +407,8 @@ def create_app(config_name=None):
         # Exception: secondary owners have shared access to another client's dog —
         # they don't need to onboard themselves.
         if current_user.role == 'client':
-            if request.endpoint not in ['client.onboard', 'client.account_pending', 'auth.logout', 'auth.change_password', 'static']:
+            if request.endpoint not in ['client.onboard', 'client.account_pending', 'client.help_page',
+                                        'client.privacy_page', 'auth.logout', 'auth.change_password', 'static']:
                 # Once a client clears this check, cache it in the session so we
                 # skip the Client/DogOwner queries on every subsequent request —
                 # this runs on every navigation for every client, forever.
@@ -495,13 +502,15 @@ def create_app(config_name=None):
     # Import models for Flask-Migrate
     with app.app_context():
         # Import all models so they're registered with SQLAlchemy
-        from app.models import (User, Client, Dog, DogOwner, Walker,
-                                WalkerSchedule, WalkerAdHocAvailability, ServiceType, Booking,
-                                BookingStatusChange, Notification, DailyMessage)
+        from app import models  # noqa: F401
 
     # Custom error handler for rate limiting
     @app.errorhandler(413)
     def too_large(e):
+        from flask import jsonify
+        from app.utils.http import wants_json
+        if wants_json():
+            return jsonify(success=False, message="That file is too large — images must be under 10 MB."), 413
         return render_template('error.html',
                               error_code=413,
                               error_message="File too large.",
@@ -527,7 +536,6 @@ def create_app(config_name=None):
 
     @app.errorhandler(404)
     def not_found(e):
-        from flask import url_for
         from flask_login import current_user
         home_url = _home_url_for(current_user)
         return render_template('error.html',
@@ -538,7 +546,6 @@ def create_app(config_name=None):
 
     @app.errorhandler(403)
     def forbidden(e):
-        from flask import url_for
         from flask_login import current_user
         home_url = _home_url_for(current_user)
         return render_template('error.html',

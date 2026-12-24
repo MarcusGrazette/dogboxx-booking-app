@@ -7,11 +7,9 @@ Covers:
 - Client cancel_booking auth for secondary owners
 """
 import json
-import pytest
-from werkzeug.security import generate_password_hash
 
 from app import db
-from app.models import User, Client, Dog, DogOwner, Walker, ServiceType, Booking
+from app.models import Client, Dog, DogOwner, Walker, ServiceType, Booking
 from app.utils.booking_access import get_accessible_dog_ids, user_can_access_booking
 from tests.conftest import make_user, login
 
