@@ -671,7 +671,12 @@ def create_app(config_name=None):
     # entire app (not just /static/js/).  Must be at /sw.js, not /static/…
     from flask import send_from_directory, make_response
 
+    # Exempt from the per-IP default limits: Railway probes this every 30s from
+    # one internal IP, which exhausts "50 per hour" in minutes and turns every
+    # probe into a 429 ("deployment unresponsive" alerts, and a risk of failing
+    # a deploy's healthcheck).
     @app.route('/health')
+    @limiter.exempt
     def health():
         from sqlalchemy import text as sql_text
         try:
