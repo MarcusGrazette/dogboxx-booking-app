@@ -1,7 +1,7 @@
 """Sentry is a third party: it must never receive what people submit.
 
 /privacy tells clients so. The SDK's defaults would send form and JSON bodies
-(addresses, pickup notes) with every event and performance trace."""
+(addresses, pickup notes) with every event. Performance tracing is off."""
 import uuid
 
 import pytest
@@ -37,6 +37,8 @@ def test_privacy_options(init_kwargs):
     assert init_kwargs['send_default_pii'] is False
     assert init_kwargs['include_local_variables'] is False
     assert init_kwargs['max_request_body_size'] == 'never'
+    assert 'traces_sample_rate' not in init_kwargs
+    assert 'traces_sampler' not in init_kwargs
 
 
 def test_submitted_data_never_reaches_an_event(init_kwargs):
@@ -64,10 +66,12 @@ def test_submitted_data_never_reaches_an_event(init_kwargs):
                 raise RuntimeError('boom')
 
             client = probe.test_client()
-            client.post('/ok', data={'pickup_instructions': secret})
+            # A caller asking for a trace must not get one either.
+            client.post('/ok', data={'pickup_instructions': secret},
+                        headers={'sentry-trace': f'{uuid.uuid4().hex}-{uuid.uuid4().hex[:16]}-1'})
             client.post('/boom', json={'client_notes': secret})
         finally:
             sentry_sdk.init()  # back to disabled for the rest of the run
 
-    assert {e.get('type', 'error') for e in events} == {'error', 'transaction'}
+    assert {e.get('type', 'error') for e in events} == {'error'}  # no traces
     assert secret not in repr(events)
