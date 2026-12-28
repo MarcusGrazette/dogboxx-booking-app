@@ -31,7 +31,6 @@
   }
   .merge-tag { cursor: pointer; }
   #quill-editor .ql-editor { min-height: 340px; }
-  /* Images fill the editor width, matching how they appear in the email. */
   /* Centred at the chosen Small / Medium / Full width (its width attribute),
      matching the email. */
   #quill-editor img { display: block; max-width: 100%; height: auto; margin: 0.75rem auto; }
@@ -321,10 +320,20 @@
   let imageInsertAt = 0;
   let cropper = null;
   let imageIsPng = false;
+  let imageUpload = null;  // AbortController while an upload is running
 
   function imageEl(id) { return document.getElementById(id); }
 
+  // Stop a running upload so its image isn't inserted after all.
+  function cancelImageUpload() {
+    if (!imageUpload) return;
+    imageUpload.abort();
+    imageUpload = null;
+    imageEl('image-insert-btn').textContent = 'Insert';
+  }
+
   function resetImageModal() {
+    cancelImageUpload();
     if (cropper) { cropper.destroy(); cropper = null; }
     imageEl('image-file').value = '';
     imageEl('image-alt').value = '';
@@ -354,6 +363,7 @@
     const file = imageEl('image-file').files[0];
     const errorEl = imageEl('image-error');
     errorEl.textContent = '';
+    cancelImageUpload();
     if (cropper) { cropper.destroy(); cropper = null; }
     imageEl('image-insert-btn').disabled = true;
     if (!file) { imageEl('image-edit').classList.add('d-none'); return; }
@@ -366,9 +376,18 @@
 
     // A data: URL, not a blob: one — the CSP allows data: images.
     const reader = new FileReader();
+    // False once another file is chosen or the dialog is reset.
+    const stillChosen = function () { return imageEl('image-file').files[0] === file; };
     reader.onload = function (e) {
+      if (!stillChosen()) return;
       const img = imageEl('image-crop-img');
+      img.onerror = function () {
+        if (!stillChosen()) return;
+        imageEl('image-edit').classList.add('d-none');
+        errorEl.textContent = "That file couldn't be opened as an image — try another.";
+      };
       img.onload = function () {
+        if (!stillChosen()) return;
         imageEl('image-edit').classList.remove('d-none');
         cropper = new Cropper(img, {
           viewMode: 1,            // crop box stays inside the image
@@ -406,9 +425,17 @@
 
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading…';
-    const done = function () { btn.disabled = false; btn.textContent = 'Insert'; };
+    const upload = imageUpload = new AbortController();
+    // Does nothing once the upload is cancelled: the button is no longer ours.
+    const done = function () {
+      if (imageUpload !== upload) return;
+      imageUpload = null;
+      btn.disabled = false;
+      btn.textContent = 'Insert';
+    };
 
     canvas.toBlob(function (blob) {
+      if (upload.signal.aborted) return;
       if (!blob) { errorEl.textContent = 'Could not crop that image — try another.'; done(); return; }
       const form = new FormData();
       form.append('image', blob, imageIsPng ? 'image.png' : 'image.jpg');
@@ -420,12 +447,14 @@
           'X-Requested-With': 'XMLHttpRequest',
         },
         body: form,
+        signal: upload.signal,
       })
         .then(function (r) {
           return r.json().catch(function () { return { success: false }; })
             .then(function (d) { return { ok: r.ok, data: d }; });
         })
         .then(function (res) {
+          if (upload.signal.aborted) return;
           if (!res.ok || !res.data.success) {
             errorEl.textContent = res.data.message || 'Upload failed — please try again.';
             return;
@@ -440,9 +469,10 @@
           imageEl('imageModal').addEventListener('hidden.bs.modal', function () {
             quill.setSelection(caret, 0, 'user');
           }, { once: true });
+          done();
           imageModal.hide();
         })
-        .catch(function () { errorEl.textContent = 'Network error — please try again.'; })
+        .catch(function () { if (!upload.signal.aborted) errorEl.textContent = 'Network error — please try again.'; })
         .finally(done);
     }, imageIsPng ? 'image/png' : 'image/jpeg', 0.92);
   }
@@ -460,6 +490,8 @@
       const b = e.target.closest('[data-rotate]');
       if (b && cropper) cropper.rotate(parseInt(b.dataset.rotate, 10));
     });
+    // Cancel, the X, Escape or a click outside: drop any upload still running.
+    imageEl('imageModal').addEventListener('hide.bs.modal', cancelImageUpload);
     // Free the decoded image when the dialog closes, however it closes.
     imageEl('imageModal').addEventListener('hidden.bs.modal', function () {
       if (cropper) { cropper.destroy(); cropper = null; }
