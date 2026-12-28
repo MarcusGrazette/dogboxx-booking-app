@@ -1,9 +1,9 @@
 """Shared HTML sanitization for admin-authored rich text (Quill editor output).
 
 Used everywhere an admin (or, for pickup notes, a client) submits HTML from
-a Quill editor: Daily Messages, pickup notes, broadcasts, newsletter. One
-allowlist for all of them so the risk surface — and the toolbar each editor
-offers — stays consistent.
+a Quill editor: Daily Messages, pickup notes, broadcasts, newsletter. They
+share one allowlist so the risk surface — and the toolbar each editor offers —
+stays consistent; the newsletter's adds only <img>, for our own uploads.
 """
 
 import html as _html
@@ -57,7 +57,17 @@ def clean_rich_text_or_none(html):
 # NEWSLETTER_IMAGE_BASE_URL — no hotlinked or tracking images, no data: URIs.
 _NEWSLETTER_TAGS = RICH_TEXT_TAGS | {'img'}
 _NEWSLETTER_ATTRS = {**RICH_TEXT_ATTRS, 'img': {'src', 'alt', 'width'}}
-_IMG_WITHOUT_SRC_RE = _re.compile(r'<img(?![^>]*\ssrc=)[^>]*>', _re.IGNORECASE)
+# A whole <img> tag in nh3's output. nh3 double-quotes every attribute but
+# leaves ">" unescaped inside the quotes (alt="Rex > Bella"), so the match has
+# to step over quoted values rather than stop at the first ">".
+IMG_TAG_RE = _re.compile(r'<img\b((?:[^">]|"[^"]*")*)>', _re.IGNORECASE)
+_ATTR_RE = _re.compile(r'\s([\w-]+)="([^"]*)"')
+
+
+def img_attrs(attr_text):
+    """{name: value} for an IMG_TAG_RE match's attributes. Values are still
+    HTML-escaped, as nh3 wrote them."""
+    return {name.lower(): value for name, value in _ATTR_RE.findall(attr_text)}
 
 
 def sanitize_newsletter_html(html, image_base=None):
@@ -84,7 +94,7 @@ def sanitize_newsletter_html(html, image_base=None):
         link_rel='noopener noreferrer',
     )
     # A rejected image loses its src; drop what's left of the tag.
-    return _IMG_WITHOUT_SRC_RE.sub('', cleaned)
+    return IMG_TAG_RE.sub(lambda m: m.group(0) if img_attrs(m.group(1)).get('src') else '', cleaned)
 
 
 def clean_newsletter_or_none(html, image_base=None):
