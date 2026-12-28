@@ -1,6 +1,6 @@
 """Sentry is a third party: it must never receive what people submit.
 
-/privacy tells clients so. The SDK's defaults would send form and JSON bodies
+/privacy describes what it does get. The SDK's defaults would send form and JSON bodies
 (addresses, pickup notes) with every event. Performance tracing is off."""
 import uuid
 
