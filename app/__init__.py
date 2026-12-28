@@ -78,6 +78,13 @@ def create_app(config_name=None):
     # send_default_pii, and would otherwise ship stack-frame local variables
     # (e.g. auth/routes.py login()'s plaintext `password` local) to Sentry on
     # any exception raised downstream in that request.
+    # max_request_body_size is 'never' because the SDK otherwise attaches the
+    # submitted form or JSON (addresses, pickup notes) to every event,
+    # whatever send_default_pii says.
+    # No traces_sample_rate: performance tracing is off. Leave it out rather
+    # than setting 0, which still traces a request whose sentry-trace header
+    # asks for it.
+    # The privacy page (privacy.html) describes this — keep the two in step.
     sentry_dsn = app.config.get('SENTRY_DSN')
     if sentry_dsn:
         import sentry_sdk
@@ -86,7 +93,7 @@ def create_app(config_name=None):
             environment=config_name,
             send_default_pii=False,
             include_local_variables=False,
-            traces_sample_rate=1.0,
+            max_request_body_size='never',
         )
 
     # Configure logging

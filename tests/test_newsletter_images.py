@@ -10,6 +10,7 @@
 """
 import io
 import re
+from html.parser import HTMLParser
 
 import pytest
 from PIL import Image
@@ -251,8 +252,19 @@ class TestNewsletterSanitizer:
         f'<img alt="Rex > Bella" src="{TEST_BASE}/{KEY}" width="247">',
     ])
     def test_angle_bracket_in_alt_keeps_the_tag_whole(self, tag):
-        html = f'<p>{tag}</p>'
-        assert sanitize_newsletter_html(html, TEST_BASE) == html
+        # Parsed, not byte-for-byte: nh3 versions differ on writing ">" as "&gt;".
+        parsed = []
+
+        class _P(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                parsed.append((tag, dict(attrs)))
+
+            def handle_data(self, data):
+                parsed.append(data)
+
+        _P().feed(sanitize_newsletter_html(f'<p>{tag}</p>', TEST_BASE))
+        assert parsed == [('p', {}), ('img', {'src': f'{TEST_BASE}/{KEY}', 'alt': 'Rex > Bella',
+                                              'width': '247'})]
 
     @pytest.mark.parametrize('alt', ['a > b', 'x src=y', 'x src='])
     def test_rejected_image_leaves_nothing_whatever_its_alt(self, alt):
