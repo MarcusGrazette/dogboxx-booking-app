@@ -99,6 +99,15 @@ class TestProcessImage:
         _, ext, _, _ = ni.process_image(_Upload(_image('PNG', (300, 100), 'RGBA'), 'logo.png'))
         assert ext == 'png'
 
+    def test_opaque_png_with_alpha_channel_becomes_jpeg(self):
+        # The browser's crop step gives every PNG an alpha channel.
+        buf = io.BytesIO()
+        Image.new('RGBA', (400, 300), (200, 30, 150, 255)).save(buf, 'PNG')
+        buf.seek(0)
+        data, ext, _, _ = ni.process_image(_Upload(buf, 'photo.png'))
+        assert ext == 'jpg'
+        assert Image.open(io.BytesIO(data)).format == 'JPEG'
+
     def test_gif_becomes_jpeg(self):
         _, ext, _, _ = ni.process_image(_Upload(_image('GIF', (300, 200)), 'a.gif'))
         assert ext == 'jpg'
@@ -237,6 +246,19 @@ class TestNewsletterSanitizer:
             f'<img src="{self.ours}" height="9000" style="width:2000px">', TEST_BASE)
         assert 'height=' not in out and 'style=' not in out
 
+    @pytest.mark.parametrize('tag', [
+        f'<img src="{TEST_BASE}/{KEY}" alt="Rex > Bella" width="247">',
+        f'<img alt="Rex > Bella" src="{TEST_BASE}/{KEY}" width="247">',
+    ])
+    def test_angle_bracket_in_alt_keeps_the_tag_whole(self, tag):
+        html = f'<p>{tag}</p>'
+        assert sanitize_newsletter_html(html, TEST_BASE) == html
+
+    @pytest.mark.parametrize('alt', ['a > b', 'x src=y', 'x src='])
+    def test_rejected_image_leaves_nothing_whatever_its_alt(self, alt):
+        html = f'<p>Hi<img src="https://evil.example/x.png" alt="{alt}" width="247"></p>'
+        assert sanitize_newsletter_html(html, TEST_BASE) == '<p>Hi</p>'
+
     def test_shared_sanitizer_still_strips_images(self):
         # Daily Messages, broadcasts and client pickup notes stay image-free.
         assert '<img' not in sanitize_rich_text(f'<img src="{self.ours}">')
@@ -255,6 +277,14 @@ class TestEmailSafeImages:
     def test_small_and_medium_use_the_chosen_width(self, chosen):
         out = _email_safe_images(f'<img src="{TEST_BASE}/{KEY}" alt="" width="{chosen}">')
         assert f'width="{chosen}"' in out and f'max-width:{chosen}px' in out
+
+    def test_angle_bracket_in_alt_keeps_alt_and_size(self):
+        html = sanitize_newsletter_html(
+            f'<p><img src="{TEST_BASE}/{KEY}" alt="Rex > Bella" width="247"></p>', TEST_BASE)
+        out = _email_safe_images(html)
+        assert 'alt="Rex &gt; Bella" width="247"' in out
+        assert 'max-width:247px' in out
+        assert re.sub(r'<[^>]*>', '', out) == ''  # no stray text
 
     def test_an_unexpected_width_falls_back_to_full(self):
         # Belt and braces: the sanitizer already drops it.

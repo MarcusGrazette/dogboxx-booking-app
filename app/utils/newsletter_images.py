@@ -140,9 +140,14 @@ def process_image(file_storage):
     # PNG keeps transparency (logos); everything else becomes JPEG. Never
     # WebP — Outlook desktop can't display it. GIFs keep their first frame.
     has_alpha = img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info)
+    if has_alpha:
+        # An alpha channel isn't proof of transparency: the editor's crop step
+        # gives every PNG one, and a photo kept as PNG is several times larger.
+        img = img.convert('RGBA')
+        has_alpha = img.getchannel('A').getextrema()[0] < 255
     out = io.BytesIO()
     if has_alpha:
-        img.convert('RGBA').save(out, 'PNG', optimize=True)
+        img.save(out, 'PNG', optimize=True)
         ext = 'png'
     else:
         img.convert('RGB').save(out, 'JPEG', quality=85, optimize=True, progressive=True)

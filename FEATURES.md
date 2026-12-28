@@ -18,6 +18,9 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 103 | P4 | M | 🔧 | **Images in newsletters** | The admin can add images to a newsletter from its rich-text editor. Built; goes live once images move to their permanent address. |
 | 74 | P4 | S | 🔲 | **Drop `User.notification_preference`** | Remove a column that only ever holds `'email'`. |
 | 76 | P4 | L | 🔲 | **Keyboard operability** | Make the calendar and assignment board fully keyboard-usable. |
+| 111 | P3 | M | 🔲 | **Newsletter and broadcast preview** | See the email as clients will, updating as the admin writes (GitHub #185). |
+| 112 | P3 | M | 🔲 | **Auto-promote waitlisted bookings** | Confirm waitlisted walks when walker capacity goes up (GitHub #79). |
+| 113 | P4 | S | 🔲 | **Leave clients out of one newsletter** | Untick individual recipients for a single send (GitHub #76). |
 | 106 | P4 | M | 🔲 | **Look again at Entire (Trails)** | Revisit Entire's Git hosting and Trails review flow once it supports public repos and documents how agent sessions are stored. Try it as a GitHub mirror first. |
 
 ## Shipped
@@ -83,6 +86,7 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 30 | Onboarding | Address, map pin, pickup notes and dog profile on first login. |
 | 31 | Profile editing | Address, newsletter preference, dog details and photos. |
 | 32 | Monthly walk summary | What was walked and billed each month. |
+| 114 | Help guide and privacy page | An illustrated `/help` guide grouped by topic, and a separate `/privacy` policy page. |
 | 65 | Rich-text pickup notes | Formatted pickup notes plus a reference photo; formatted broadcasts. |
 
 ### Notifications & newsletter
@@ -144,6 +148,7 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 25 | Standalone invoicing | Superseded by #26. |
 | 28 | CSV client/dog import | Shipped, never used; removed by #107. |
 | 83 | De-duplicate admin + walker notifications | Covered by #102: walkers no longer get booking notifications, so an admin who walks gets only the admin one. |
+| 110 | Python linter in CI | An occasional manual sweep is enough; the first one tidied the existing findings. |
 | — | Firebase Auth | Overkill at this scale; Flask-Login is enough. |
 | — | Public self-registration | The business creates client accounts itself. |
 | — | Walker pickup status tracking | Won't build (owner decision). |
