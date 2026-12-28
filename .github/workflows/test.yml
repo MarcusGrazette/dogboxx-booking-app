@@ -82,6 +82,11 @@ jobs:
         # nor `develop` has branch protection configured, so nothing enforces this.
         # Installs prod requirements and audits the installed env, so the full prod
         # transitive tree is covered.
+        #
+        # Ignored, so that a new finding still turns the job red:
+        # - CVE-2026-137940 (Pillow 13.0.0, no fixed version yet): needs ImageMath on a
+        #   crafted TIFF. The app never uses ImageMath, and uploads only open JPEG, PNG
+        #   and GIF (PIL_FORMATS). Remove this once a fixed Pillow is out.
         run: |
           pip install pip-audit
-          pip-audit --progress-spinner=off
+          pip-audit --progress-spinner=off --ignore-vuln CVE-2026-137940
