@@ -26,7 +26,8 @@ def test_help_page_renders_without_login(client):
 def test_privacy_page_renders_without_login(client):
     html = _html(client, '/privacy')
     assert 'Privacy policy' in html
-    for heading in ('Your data is stored securely', 'Caching', 'Cookies'):
+    for heading in ('Your data is stored securely', 'Who else handles your data', 'Caching', 'Cookies',
+                    'Resend', 'Sentry'):
         assert heading in html
 
 
