@@ -15,16 +15,18 @@ would require complex parameterisation with no real benefit.
 import logging
 import uuid
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from app import db
-from app.models import Booking, Dog, ServiceType
+from app.models import Booking, Dog, ServiceType, Walker
 from app.capacity import (
     acquire_booking_lock,
     check_availability,
     auto_assign_walker,
-    get_walker_slot_count,
+    get_available_walkers,
     is_slot_frozen,
 )
 from app.utils.booking_status import record_booking_created, transition_booking
@@ -65,11 +67,11 @@ def create_booking(
 
     Parameters
     ----------
-    dog             Dog model instance (needed for dog_id).
+    dog             Dog model instance. Only .id is read.
     user_id         Owner of the booking (the client the booking is *for*).
     date            datetime.date the booking is on.
     slot            'Morning' or 'Afternoon'.
-    service         ServiceType instance for this booking.
+    service         ServiceType instance for this booking. Only .id and .slug are read.
     actor_id        User.id of the person performing the action (audit / BSC row).
     batch_id        Shared hex string for this request; ties the creation BSC row to
                     any immediate auto-confirm BSC row so the activity feed can group.
@@ -95,8 +97,11 @@ def create_booking(
     )
     if deleted_at is not None:
         raise DeletedDogError("This dog has been deleted and can't be booked.")
+    # Fetched once, under the lock, for both the capacity check and auto-assign.
+    # Never the admin-override list: that includes walkers who are off.
+    walkers = get_available_walkers(date, slot) if service.slug == ServiceType.WALK else None
     available, can_waitlist, capacity_msg = check_availability(
-        service, date, slot, admin_override=admin_override
+        service, date, slot, admin_override=admin_override, walkers=walkers
     )
     # same_day bookings bypass the no-walkers hard reject — owner assigns manually.
     if not available and not can_waitlist and not same_day:
@@ -122,7 +127,8 @@ def create_booking(
     auto_confirmed = False
     is_drop_in = (service.slug == ServiceType.DROP_IN)
     if auto_confirm and available and not same_day and not is_drop_in and not is_slot_frozen(date, slot):
-        walker = auto_assign_walker(date, slot, service_slug=service.slug)
+        walker, already_assigned = auto_assign_walker(
+            date, slot, service_slug=service.slug, walkers=walkers)
         if walker:
             transition_booking(
                 booking, 'confirmed',
@@ -130,9 +136,7 @@ def create_booking(
                 walker_id=walker.id,
                 batch_id=batch_id,
             )
-            booking.pickup_order = get_walker_slot_count(
-                walker.id, date, slot, service_slug=service.slug
-            )
+            booking.pickup_order = already_assigned + 1  # end of their lane
             auto_confirmed = True
 
     return booking, auto_confirmed
@@ -146,8 +150,8 @@ _FREE_STATUSES = ('cancelled', 'rejected', 'completed')
 
 @dataclass
 class SeriesResult:
-    """What create_booking_series() did. `made` holds the saved bookings, for
-    the caller's notify_created(); `failed` means it stopped part-way."""
+    """What create_booking_series() did. `made` holds the saved bookings in the
+    order made, for the caller's notify_created(); `failed` means it stopped part-way."""
     made: list = field(default_factory=list)
     confirmed: int = 0
     requested: int = 0
@@ -193,6 +197,13 @@ def create_booking_series(pairs, *, dog, user_id, service, actor_id, by_admin=Fa
     )
     batch_id = uuid.uuid4().hex
 
+    # Every commit below expires all loaded objects, so passing the real dog and
+    # service would re-SELECT both for each booking. create_booking() reads only
+    # these fields (and re-reads the dog's deleted_at itself, under its lock).
+    dog = SimpleNamespace(id=dog.id)
+    service = SimpleNamespace(id=service.id, slug=service.slug)
+    made_ids = []
+
     try:
         for d, slot in pairs:
             if (d, slot) in taken:
@@ -211,6 +222,7 @@ def create_booking_series(pairs, *, dog, user_id, service, actor_id, by_admin=Fa
                 continue
 
             # Read before the commit, which expires every loaded object.
+            booking_id = booking.id
             if booking.status == 'confirmed':
                 result.confirmed += 1
             elif booking.status == 'waitlisted':
@@ -220,10 +232,21 @@ def create_booking_series(pairs, *, dog, user_id, service, actor_id, by_admin=Fa
 
             db.session.commit()
             taken.add((d, slot))
-            result.made.append(booking)
+            made_ids.append(booking_id)
     except Exception:
         db.session.rollback()
         logging.exception("Recurring booking series failed part-way")
         result.failed = True
 
+    # One query for everything notify_created() reads, instead of one per
+    # booking to refresh what the commits expired.
+    if made_ids:
+        result.made = (
+            Booking.query
+            .filter(Booking.id.in_(made_ids))
+            .options(joinedload(Booking.dog), joinedload(Booking.service_type),
+                     joinedload(Booking.walker).joinedload(Walker.user))
+            .order_by(Booking.id)
+            .all()
+        )
     return result

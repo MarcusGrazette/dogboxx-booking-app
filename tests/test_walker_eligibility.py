@@ -205,7 +205,7 @@ class TestDemotedWalkerNeverEligible:
         self._demoted_with_adhoc()
         assert get_available_walkers(FUTURE, 'Morning') == []
         assert get_available_walkers(FUTURE, 'Morning', drop_in=True) == []
-        assert auto_assign_walker(FUTURE, 'Morning') is None
+        assert auto_assign_walker(FUTURE, 'Morning') == (None, 0)
 
     def test_not_a_board_column(self, app, client):
         _service(ServiceType.WALK)

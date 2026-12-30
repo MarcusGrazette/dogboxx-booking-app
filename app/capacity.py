@@ -128,11 +128,13 @@ def get_max_per_walker(service_slug=ServiceType.WALK):
     return result
 
 
-def _capacity(date, slot, service_slug):
+def _capacity(date, slot, service_slug, walkers=None):
     """(total_slots, booked_slots, available_slots) for one service on a
     date+slot: available walkers × the service's per-walker max, less its
-    capacity-counting bookings. Drop-ins count only does_drop_ins walkers."""
-    walkers = get_available_walkers(date, slot, drop_in=(service_slug == ServiceType.DROP_IN))
+    capacity-counting bookings. Drop-ins count only does_drop_ins walkers.
+    Pass `walkers` to reuse a get_available_walkers() result for this slot."""
+    if walkers is None:
+        walkers = get_available_walkers(date, slot, drop_in=(service_slug == ServiceType.DROP_IN))
     total_slots = len(walkers) * get_max_per_walker(service_slug)
 
     booked = (
@@ -150,9 +152,9 @@ def _capacity(date, slot, service_slug):
     return total_slots, booked, max(0, total_slots - booked)
 
 
-def get_walk_capacity(date, slot):
+def get_walk_capacity(date, slot, walkers=None):
     """Return (total_slots, booked_slots, available_slots) for group walks on a date+slot."""
-    return _capacity(date, slot, ServiceType.WALK)
+    return _capacity(date, slot, ServiceType.WALK, walkers=walkers)
 
 
 def get_drop_in_capacity(date, slot):
@@ -197,16 +199,19 @@ def get_daycare_capacity(date):
     return total, booked, max(0, total - booked)
 
 
-def auto_assign_walker(date, slot, service_slug=ServiceType.WALK):
-    """Return the least-loaded available walker for a date+slot who still has capacity.
+def auto_assign_walker(date, slot, service_slug=ServiceType.WALK, walkers=None):
+    """Return (walker, count): the least-loaded available walker for a date+slot
+    who still has capacity, and how many bookings they already have in it.
 
     Picks the walker with the fewest confirmed/requested bookings for that slot,
-    as long as they're under max_per_walker. Returns None if no walker has space.
+    as long as they're under max_per_walker. Returns (None, 0) if no walker has
+    space. Pass `walkers` to reuse a get_available_walkers() result for this slot
+    — never one fetched with ignore_unavailability=True.
     """
-    drop_in = (service_slug == ServiceType.DROP_IN)
-    walkers = get_available_walkers(date, slot, drop_in=drop_in)
+    if walkers is None:
+        walkers = get_available_walkers(date, slot, drop_in=(service_slug == ServiceType.DROP_IN))
     if not walkers:
-        return None
+        return None, 0
 
     max_cap = get_max_per_walker(service_slug)
     walker_ids = [w.id for w in walkers]
@@ -233,7 +238,7 @@ def auto_assign_walker(date, slot, service_slug=ServiceType.WALK):
             best_count = count
             best_walker = walker
 
-    return best_walker
+    return (best_walker, best_count) if best_walker else (None, 0)
 
 
 def is_date_closed(date):
@@ -256,7 +261,7 @@ def is_slot_frozen(date, slot):
     return SlotFreeze.query.filter_by(date=date, slot=slot).first() is not None
 
 
-def check_availability(service_type, date, slot=None, admin_override=False):
+def check_availability(service_type, date, slot=None, admin_override=False, walkers=None):
     """Check if a booking can be made for the given service, date, and slot.
     Returns (available: bool, can_waitlist: bool, message: str).
 
@@ -264,6 +269,9 @@ def check_availability(service_type, date, slot=None, admin_override=False):
     walkers are marked unavailable. Admin-created bookings are assigned manually
     on the board, so capacity is not a hard constraint. The slot must still have
     at least one walker scheduled (ignoring unavailability) to allow override.
+
+    Pass `walkers` (group walks only) to reuse a get_available_walkers() result
+    for this slot.
     """
     closed, close_msg = is_date_closed(date)
     if closed:
@@ -272,7 +280,7 @@ def check_availability(service_type, date, slot=None, admin_override=False):
     if service_type.slug == ServiceType.WALK:
         if not slot:
             return False, False, "Slot is required for walk bookings."
-        total, booked, available = get_walk_capacity(date, slot)
+        total, booked, available = get_walk_capacity(date, slot, walkers=walkers)
         if total == 0:
             if admin_override:
                 # Allow if walkers are scheduled but all marked unavailable
