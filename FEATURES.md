@@ -17,7 +17,7 @@ A short public roadmap: what's planned, what's shipped, what was dropped. One li
 | 24 | P3 | L | 🔲 | **Dental cleans service type** | Admin-managed time slots that clients book into. |
 | 103 | P4 | M | 🔧 | **Images in newsletters** | The admin can add images to a newsletter from its rich-text editor. Built; goes live once images move to their permanent address. |
 | 74 | P4 | S | 🔲 | **Drop `User.notification_preference`** | Remove a column that only ever holds `'email'`. |
-| 76 | P4 | L | 🔲 | **Keyboard operability** | Make the calendar and assignment board fully keyboard-usable. |
+| 76 | P4 | L | 📋 | **Accessibility** | Make the calendar, admin lists and assignment board keyboard-usable, label every control for screen readers, and darken the lighter greys. |
 | 111 | P3 | M | 🔲 | **Newsletter and broadcast preview** | See the email as clients will, updating as the admin writes (GitHub #185). |
 | 112 | P3 | M | 🔲 | **Auto-promote waitlisted bookings** | Confirm waitlisted walks when walker capacity goes up (GitHub #79). |
 | 113 | P4 | S | 🔲 | **Leave clients out of one newsletter** | Untick individual recipients for a single send (GitHub #76). |

@@ -5,8 +5,9 @@ booking_service.create_booking_series — the one loop behind the client
 Each route keeps its own input checks and date generation, then hands the
 (date, slot) pairs here. These pin the shared behaviour: counts, skipping
 slots the dog already has (any service), one batch_id per series, the admin
-flags, a part-way failure keeping what was saved — and that "is this slot
-already booked?" is one query per series, not one per date.
+flags, a part-way failure keeping what was saved — and the query budget: "is
+this slot already booked?" is one query per series, and each extra booking
+costs a fixed, small number.
 """
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -15,7 +16,9 @@ import pytest
 from sqlalchemy import event
 
 from app import db as _db
-from app.models import Booking, BookingStatusChange, Dog, ServiceType, Walker, WalkerSchedule
+from app.models import (
+    Booking, BookingStatusChange, Dog, ServiceType, Walker, WalkerSchedule, WalkerUnavailability,
+)
 from app.services import booking_service
 from app.services.booking_service import create_booking_series
 from tests.conftest import login
@@ -153,6 +156,38 @@ class TestCreateBookingSeries:
         assert len(result.made) == 2
         assert Booking.query.filter_by(dog_id=dog.id).count() == 2
 
+    def test_auto_confirmed_booking_joins_the_end_of_the_lane(
+            self, app, client_user, dog, walker_user, service_type):
+        walker = _schedule(walker_user)
+        other = Dog(name='First', breed='Mix')
+        _db.session.add(other)
+        _db.session.flush()
+        _db.session.add(Booking(user_id=client_user.id, dog_id=other.id, walker_id=walker.id,
+                                service_type_id=service_type.id, date=WEEK[0],
+                                slot='Morning', status='confirmed', pickup_order=1))
+        _db.session.commit()
+
+        result = create_booking_series([(d, 'Morning') for d in WEEK[:2]], dog=dog,
+                                       user_id=client_user.id, service=service_type,
+                                       actor_id=client_user.id)
+
+        assert [(b.date, b.pickup_order) for b in result.made] == [(WEEK[0], 2), (WEEK[1], 1)]
+
+    def test_admin_override_never_assigns_a_walker_who_is_off(
+            self, app, client_user, dog, admin_user, walker_user, service_type):
+        """The override lets an admin book a slot whose walkers are all off, but
+        the walker list shared with auto-assign must still leave them out."""
+        walker = _schedule(walker_user)
+        _db.session.add(WalkerUnavailability(walker_id=walker.id, date=WEEK[0], slot='Morning'))
+        _db.session.commit()
+
+        result = create_booking_series([(WEEK[0], 'Morning')], dog=dog,
+                                       user_id=client_user.id, service=service_type,
+                                       actor_id=admin_user.id, by_admin=True)
+
+        assert (result.confirmed, result.requested) == (0, 1)
+        assert result.made[0].walker_id is None
+
     def test_empty_series(self, app, client_user, dog, service_type):
         result = create_booking_series([], dog=dog, user_id=client_user.id,
                                        service=service_type, actor_id=client_user.id)
@@ -211,3 +246,29 @@ class TestOneLookupPerSeries:
 
         assert resp.get_json()['confirmed'] == 20
         assert len(_existing_booking_lookups(statements)) == 1
+
+
+class TestQueriesPerBooking:
+
+    def test_each_extra_booking_costs_a_fixed_number_of_queries(
+            self, app, client, client_user, dog, walker_user, service_type, statements):
+        """Whole request, notifications included: compare a 5- and a 10-booking
+        series, so the fixed cost of a request cancels out. 14 = the lock, the
+        dog row lock, closed/frozen checks, 4 for the walkers, 2 counts, and
+        4 writes. Raise it only for a query each booking really needs."""
+        _schedule(walker_user)
+        login(client, client_user.email)
+
+        def cost(start, days):
+            statements.clear()
+            resp = client.post('/recurring_booking', json={
+                'start_date': start.isoformat(),
+                'end_date': (start + timedelta(days=days - 1)).isoformat(),
+                'slot': 'Morning', 'frequency': 'daily', 'dog_id': dog.id})
+            return resp.get_json()['confirmed'], len(statements)
+
+        made_5, queries_5 = cost(MON, 5)
+        made_10, queries_10 = cost(MON + timedelta(days=28), 12)
+
+        assert (made_5, made_10) == (5, 10)
+        assert (queries_10 - queries_5) / 5 <= 14
